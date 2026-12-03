@@ -91,7 +91,7 @@ export default function DocsPage({ params }: { params: { slug?: string[] } }) {
                 {!slug ? (
                   <>
                     <div className="text-center mb-16">
-                      <h1 className="text-4xl md:text-5xl font-bold mb-6 bg-clip-text text-transparent bg-gradient-to-r from-purple-400 via-blue-400 to-cyan-400">
+                      <h1 style={{ fontSize: 44, fontWeight: 300, letterSpacing: "-0.02em", color: "var(--color-ink)", marginBottom: "var(--space-3)" }}>
                         Documentation
                       </h1>
                       <p className="text-xl text-muted-foreground">
@@ -139,76 +139,40 @@ export default function DocsPage({ params }: { params: { slug?: string[] } }) {
                                 </li>
                               )}
                             </ul>
-                            <Link href={`/docs/${category.sections[0].slug}`}>
-                              <Button variant="outline" className="w-full">
-                                Get Started
+                            <Link href={`/docs/${category.sections[0].slug}`} className="btn btn-secondary" style={{ width: "100%" }}>
+                                Start this guide
                                 <ArrowRight className="ml-2 h-4 w-4" />
-                              </Button>
-                            </Link>
+                              </Link>
                           </div>
                         );
                       })}
                     </div>
 
                     <div className="mt-16 grid grid-cols-1 md:grid-cols-2 gap-8">
-                      <div className="bg-card/50 border border-border/50 rounded-xl p-8">
-                        <h2 className="text-2xl font-semibold mb-4">
-                          Latest Updates
+                      <div style={{ background: "var(--color-surface)", borderRadius: "var(--radius-lg)", padding: "var(--space-4)", boxShadow: "var(--shadow-card)" }}>
+                        <h2 style={{ fontSize: 20, fontWeight: 700, color: "var(--color-ink)", margin: "0 0 var(--space-2)" }}>
+                          Start running BlackBox
                         </h2>
-                        <ul className="space-y-4">
-                          <li>
-                            <span className="text-sm text-muted-foreground">
-                              2025-01-15
-                            </span>
-                            <h3 className="font-medium">
-                              Plugin SDK Beta Release
-                            </h3>
-                            <p className="text-muted-foreground">
-                              New tools and APIs for plugin development
-                            </p>
-                          </li>
-                          <li>
-                            <span className="text-sm text-muted-foreground">
-                              2025-01-10
-                            </span>
-                            <h3 className="font-medium">Multi-Agent Support</h3>
-                            <p className="text-muted-foreground">
-                              Coordinate multiple AI agents in workflows
-                            </p>
-                          </li>
-                        </ul>
-                        <Link href="/docs/plugin-architecture">
-                          <Button variant="outline" className="mt-6 w-full">
-                            Read the Plugin Docs
-                            <ArrowRight className="ml-2 h-4 w-4" />
-                          </Button>
+                        <p style={{ color: "var(--color-ink-muted)", fontSize: 14.5, lineHeight: 1.65, margin: "0 0 var(--space-3)" }}>
+                          The fastest way to learn BlackBox is to run it. The quick start takes you from opening the app to your first approved action.
+                        </p>
+                        <Link href="/docs/getting-started" className="btn btn-secondary" style={{ width: "100%" }}>
+                          Start the quick start
+                          <ArrowRight className="ml-2 h-4 w-4" />
                         </Link>
                       </div>
 
-                      <div className="bg-card/50 border border-border/50 rounded-xl p-8">
-                        <h2 className="text-2xl font-semibold mb-4">Community</h2>
-                        <p className="text-muted-foreground mb-6">
-                          Join our community to get help, share your projects, and
-                          connect with other developers.
+                      <div style={{ background: "var(--color-surface)", borderRadius: "var(--radius-lg)", padding: "var(--space-4)", boxShadow: "var(--shadow-card)" }}>
+                        <h2 style={{ fontSize: 20, fontWeight: 700, color: "var(--color-ink)", margin: "0 0 var(--space-2)" }}>Work in the open</h2>
+                        <p style={{ color: "var(--color-ink-muted)", fontSize: 14.5, lineHeight: 1.65, margin: "0 0 var(--space-3)" }}>
+                          BlackBox is built in public. Read the source, report what breaks, and ask for what you need — in the open.
                         </p>
-                        <div className="space-y-4">
-                          <a
-                            href="https://github.com/Disperse-ai/blackbox"
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            <Button variant="outline" className="w-full">
-                              GitHub Repository
-                            </Button>
+                        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
+                          <a href="https://github.com/Disperse-ai/blackbox" target="_blank" rel="noreferrer" className="btn btn-secondary" style={{ width: "100%" }}>
+                            Open the GitHub repository
                           </a>
-                          <a
-                            href="https://github.com/Disperse-ai/blackbox/issues"
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            <Button variant="outline" className="w-full">
-                              GitHub Issues
-                            </Button>
+                          <a href="https://github.com/Disperse-ai/blackbox/issues" target="_blank" rel="noreferrer" className="btn btn-secondary" style={{ width: "100%" }}>
+                            Report an issue on GitHub
                           </a>
                         </div>
                       </div>

@@ -1,124 +1,52 @@
 "use client";
-
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { Menu, X, Terminal } from "lucide-react";
-import { ModeToggle } from "@/components/ui/mode-toggle";
-import { cn } from "@/lib/utils";
+import { Menu, X, Zap } from "lucide-react";
+import { BBButton } from "@/components/ui/bb-button";
 
-export default function Navbar() {
+/** Nav rule (§2.1): ZERO filled buttons. Ghost Sign in + tertiary CTA only. */
+function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
-  const [isScrolled, setIsScrolled] = useState(false);
-
-  const toggleMenu = () => {
-    setIsOpen(!isOpen);
-  };
-
-  useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 10);
-    };
-
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
-
+  const links = [
+    { label: "Features", href: "/#features" },
+    { label: "How it works", href: "/#how-it-works" },
+    { label: "Pricing", href: "/pricing" },
+    { label: "Docs", href: "/docs" },
+    { label: "Download", href: "/download" },
+  ];
   return (
-    <header
-      className={cn(
-        "fixed top-0 left-0 right-0 z-50 transition-all duration-300 ease-in-out",
-        isScrolled
-          ? "bg-background/80 backdrop-blur-md shadow-md py-2"
-          : "bg-transparent py-4",
-      )}
-    >
-      <nav className="container mx-auto px-4 flex justify-between items-center">
-        <Link href="/" className="flex items-center space-x-2">
-          <Terminal className="h-8 w-8 text-primary" />
-          <span className="font-bold text-2xl bg-clip-text text-transparent bg-gradient-to-r from-purple-500 via-blue-500 to-cyan-400">
-            BlackBox
+    <header style={{ position: "sticky", top: 0, zIndex: 50, background: "rgba(10,11,14,0.85)", backdropFilter: "blur(12px)" }}>
+      <nav style={{ maxWidth: 1200, margin: "0 auto", padding: "0 var(--space-3)", height: 64, display: "flex", alignItems: "center", justifyContent: "space-between" }} aria-label="Main">
+        <Link href="/" style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", color: "var(--color-ink)", textDecoration: "none", fontWeight: 800, fontSize: 18 }}>
+          <span style={{ width: 32, height: 32, borderRadius: "var(--radius-xs)", background: "var(--color-accent)", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+            <Zap size={17} color="#fff" />
           </span>
+          BlackBox
         </Link>
-
-        {/* Desktop Navigation */}
-        <div className="hidden md:flex items-center space-x-8">
-          <Link
-            href="/docs"
-            className="text-sm font-medium hover:text-primary transition-colors"
-          >
-            Documentation
-          </Link>
-          <Link
-            href="/pricing"
-            className="text-sm font-medium hover:text-primary transition-colors"
-          >
-            Pricing
-          </Link>
-          <Link
-            href="/download"
-            className="text-sm font-medium hover:text-primary transition-colors"
-          >
-            Download
-          </Link>
+        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }} className="hidden md:flex">
+          {links.map((l) => (
+            <Link key={l.href} href={l.href} className="btn btn-ghost btn-sm" style={{ fontWeight: 500 }}>{l.label}</Link>
+          ))}
         </div>
-
-        <div className="hidden md:flex items-center space-x-4">
-          <ModeToggle />
-          <Link href="/app">
-            <Button className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-medium">
-              Launch App
-            </Button>
-          </Link>
-        </div>
-
-        {/* Mobile Navigation Toggle */}
-        <div className="flex md:hidden items-center space-x-4">
-          <ModeToggle />
-          <button
-            onClick={toggleMenu}
-            className="p-2 text-primary focus:outline-none"
-          >
-            {isOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+        <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
+          <span className="hidden md:inline-flex"><BBButton level="ghost" href="/app">Sign in</BBButton></span>
+          <span className="hidden md:inline-flex"><BBButton level="tertiary" href="/app">Launch BlackBox</BBButton></span>
+          <button type="button" className="btn btn-ghost btn-sm md:hidden" aria-label={isOpen ? "Close menu" : "Open menu"} aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)} style={{ width: 44, padding: 0 }}>
+            {isOpen ? <X size={20} /> : <Menu size={20} />}
           </button>
         </div>
       </nav>
-
-      {/* Mobile Navigation Menu */}
       {isOpen && (
-        <div className="md:hidden bg-background/95 backdrop-blur-lg border-b border-border px-4 py-4">
-          <div className="flex flex-col space-y-4">
-            <Link
-              href="/docs"
-              className="text-sm font-medium hover:text-primary transition-colors px-4 py-2"
-              onClick={() => setIsOpen(false)}
-            >
-              Documentation
-            </Link>
-            <Link
-              href="/pricing"
-              className="text-sm font-medium hover:text-primary transition-colors px-4 py-2"
-              onClick={() => setIsOpen(false)}
-            >
-              Pricing
-            </Link>
-            <Link
-              href="/download"
-              className="text-sm font-medium hover:text-primary transition-colors px-4 py-2"
-              onClick={() => setIsOpen(false)}
-            >
-              Download
-            </Link>
-            <Link
-              href="/download"
-              className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-medium px-4 py-2 rounded-md"
-              onClick={() => setIsOpen(false)}
-            >
-              Download Alpha
-            </Link>
-          </div>
+        <div style={{ padding: "var(--space-2) var(--space-3) var(--space-3)", display: "flex", flexDirection: "column", gap: "var(--space-1)" }} className="md:hidden">
+          {links.map((l) => (
+            <Link key={l.href} href={l.href} className="btn btn-ghost" style={{ justifyContent: "flex-start" }} onClick={() => setIsOpen(false)}>{l.label}</Link>
+          ))}
+          <Link href="/app" className="btn btn-ghost" style={{ justifyContent: "flex-start" }} onClick={() => setIsOpen(false)}>Sign in</Link>
+          <Link href="/app" className="btn btn-tertiary" style={{ justifyContent: "flex-start" }} onClick={() => setIsOpen(false)}>Launch BlackBox</Link>
         </div>
       )}
     </header>
   );
 }
+
+export default Navbar;

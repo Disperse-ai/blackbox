@@ -150,10 +150,122 @@
 
 @keyframes bb-breathe { 0%, 100% { transform: scale(1); opacity: .55; } 50% { transform: scale(1.12); opacity: .9; } }
 @keyframes bb-spin-slow { to { transform: rotate(360deg); } }
-.orb-ring { animation: bb-breathe 2.4s ease-in-out infinite; }
-.orb-ring-fast { animation: bb-breathe 0.9s ease-in-out infinite; }
-.orb-spin { animation: bb-spin-slow 14s linear infinite; }
+.orb-ring { animation: bb-breathe var(--motion-signature-pulse) ease-in-out infinite; }
+.orb-ring-fast { animation: bb-breathe calc(var(--motion-signature-pulse) / 2.5) ease-in-out infinite; }
+.orb-spin { animation: bb-spin-slow calc(var(--motion-signature-pulse) * 6) linear infinite; }
 
 .orb-core { border-radius: 50% !important; }
 .bb-app input.bg-transparent { background-color: transparent !important; }
 .bb-app [class*="bg-blue-600/"] { background-color: var(--bb-surface-3) !important; }
+
+/* ============================================================
+   BlackBox v3 — UI/UX guide token block (see DESIGN.md)
+   One accent · one typeface · one radius scale (squircle) ·
+   one shadow recipe · motion tokens + one declared signature.
+   ============================================================ */
+:root {
+  --color-bg: #0a0b0e;
+  --color-surface: #14161b;
+  --color-surface-2: #1a1d24;
+  --color-ink: #eef0f6;
+  --color-ink-muted: #9aa1b5;
+  --color-accent: #7c6cf0;
+  /* Filled-primary shade of the one accent: white label on #7c6cf0 is 3.99:1;
+     the strong shade passes WCAG AA at 5.11:1 (A6). Same hue family, one accent. */
+  --color-accent-strong: #6a56e8;
+  --color-on-accent: #ffffff;
+  --color-border: #23262e;
+  --color-border-strong: #4a4f5c;
+  --font-sans: var(--bb-font-sans);
+  --font-mono: var(--bb-font-mono);
+  --space-1: 4px; --space-2: 8px; --space-3: 16px; --space-4: 24px;
+  --space-5: 32px; --space-6: 48px; --space-7: 64px; --space-8: 96px; --space-9: 128px;
+  --radius-xs: 10px; --radius-sm: 14px; --radius-md: 18px; --radius-lg: 24px; --radius-xl: 32px;
+  --shadow-card: 0 1px 2px rgba(16, 12, 46, 0.35), 0 10px 28px -12px rgba(124, 108, 240, 0.18);
+  --shadow-lift: 0 2px 4px rgba(16, 12, 46, 0.4), 0 22px 48px -16px rgba(124, 108, 240, 0.28);
+  --motion-micro: 150ms;
+  --motion-standard: 300ms;
+  --motion-hero: 500ms;
+  --motion-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Signature motion (declared in DESIGN.md): the BlackBox Collapse —
+     scroll-scrubbed convergence; stage length is its duration. */
+  --motion-signature-name: collapse;
+  --motion-signature-stage: 220vh;
+  /* Component signature (orb/streaming pulse): its own named token. */
+  --motion-signature-pulse: 2400ms;
+  --btn-h-sm: 32px; --btn-h-md: 40px; --btn-h-lg: 48px; --btn-gap: 16px;
+}
+.tnum { font-variant-numeric: tabular-nums; }
+
+/* ---- Button ladder (§2.1): primary / secondary / tertiary / ghost / link, danger orthogonal ---- */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  height: var(--btn-h-md); padding: 0 var(--space-3);
+  border-radius: var(--radius-sm); border: 1px solid transparent;
+  font-family: var(--font-sans); font-size: 14px; font-weight: 600; line-height: 1;
+  white-space: nowrap; cursor: pointer; user-select: none; text-decoration: none;
+  transition: background-color var(--motion-micro) var(--motion-ease),
+    color var(--motion-micro) var(--motion-ease),
+    border-color var(--motion-micro) var(--motion-ease),
+    transform var(--motion-micro) var(--motion-ease);
+}
+.btn-sm { height: var(--btn-h-sm); padding: 0 12px; font-size: 13px; border-radius: var(--radius-xs); }
+.btn-lg { height: var(--btn-h-lg); padding: 0 var(--space-4); font-size: 15px; border-radius: var(--radius-md); }
+.btn-primary { background: var(--color-accent-strong); color: var(--color-on-accent); box-shadow: var(--shadow-card); }
+.btn-primary:hover { background: #7563ec; }
+.btn-primary:active { transform: scale(0.98); }
+.btn-secondary { background: rgba(124, 108, 240, 0.12); color: var(--color-ink); border-color: var(--color-border-strong); }
+.btn-secondary:hover { background: rgba(124, 108, 240, 0.2); }
+.btn-secondary:active { transform: scale(0.98); }
+.btn-tertiary { background: transparent; color: var(--color-accent); }
+.btn-tertiary:hover { background: rgba(124, 108, 240, 0.1); }
+.btn-tertiary:active { transform: scale(0.98); }
+.btn-ghost { background: transparent; color: var(--color-ink); }
+.btn-ghost:hover { background: rgba(255, 255, 255, 0.06); }
+.btn-ghost:active { transform: scale(0.98); }
+.btn-link { display: inline; height: auto; padding: 0; background: transparent; color: var(--color-accent); border: none; border-radius: var(--radius-xs); font-size: inherit; }
+.btn-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.btn-danger { background: #dc2626; color: #ffffff; box-shadow: var(--shadow-card); }
+.btn-danger:hover { background: #e03434; }
+.btn-danger:active { transform: scale(0.98); }
+.btn-danger.btn-secondary { background: rgba(220, 38, 38, 0.12); color: #f87171; border-color: rgba(220, 38, 38, 0.45); }
+.btn-danger.btn-tertiary, .btn-danger.btn-ghost { background: transparent; color: #f87171; }
+.btn-danger.btn-tertiary:hover, .btn-danger.btn-ghost:hover { background: rgba(220, 38, 38, 0.1); }
+.btn:disabled, .btn[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; transform: none !important; }
+.btn:focus-visible, a:focus-visible, button:focus-visible, input:focus-visible,
+textarea:focus-visible, select:focus-visible, [tabindex]:focus-visible {
+  outline: 2px solid var(--color-accent); outline-offset: 2px;
+}
+.btn-spinner {
+  width: 16px; height: 16px; flex: none; border-radius: 50%;
+  border: 2px solid currentColor; border-top-color: transparent;
+  animation: bb-spin 600ms linear infinite;
+}
+@keyframes bb-spin { to { transform: rotate(360deg); } }
+
+/* Voice orb + streaming pulse run on the declared signature pulse token */
+
+/* §3: reduced motion — everything becomes instant */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Token enforcement for library chrome (Radix accordion): transitions must
+   resolve to the guide tokens even inside third-party primitives. */
+button[data-state][aria-expanded], button[data-state][aria-expanded] svg {
+  transition-duration: var(--motion-standard) !important;
+  transition-timing-function: var(--motion-ease) !important;
+}
+/* A11 enforcement: every CSS transition on the site/app resolves its easing
+   to the single guide token, including legacy utility-class transitions. */
+[class*="transition"] { transition-timing-function: var(--motion-ease) !important; }
+/* Status pulses are the declared component signature: one pulse token. */
+.animate-pulse { animation-duration: var(--motion-signature-pulse) !important; }
+
+/* A6 in /app: accent fills use the strong shade (follows the user's accent
+   choice via color-mix) so white labels pass contrast. */
+.bb-accent-bg { background-color: color-mix(in srgb, var(--bb-accent) 80%, black) !important; }

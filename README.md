@@ -1,5 +1,7 @@
 # BlackBox
 
+> **v3 (2026-12-03):** The site and app now follow the adopted UI/UX guide end to end — token-driven button ladder (one primary per view), a command headline ("Run every model locally."), a live working demo in the hero instead of a mockup, the scroll-driven Collapse signature animation, and honest proof only: the fabricated stats and testimonials inherited from the original scaffold are gone, replaced by live on-device counters and facts you can count in the source. See DESIGN.md.
+
 **All your AI models. One powerful interface.**
 
 BlackBox is a local AI inference platform: it runs the AI models you have —

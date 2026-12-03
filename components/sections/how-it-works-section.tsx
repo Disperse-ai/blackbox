@@ -1,146 +1,85 @@
 "use client";
+import React, { useEffect, useRef, useState } from "react";
+import { BBButton } from "@/components/ui/bb-button";
 
-import React, { useRef, useEffect } from "react";
-import AnimatedText from "@/components/ui/animated-text";
-import { ArrowRight, Download, Layers, MessageSquare, Wand2 } from "lucide-react";
-import { cn } from "@/lib/utils";
-
-const steps = [
-  {
-    number: "01",
-    title: "Install BlackBox",
-    description: "Download and install BlackBox on your machine. Available for macOS, Windows, and Linux.",
-    icon: Download,
-    colorClasses: "bg-blue-500/10 text-blue-400 border-blue-500/20",
-  },
-  {
-    number: "02",
-    title: "Add Your Models",
-    description: "Import your favorite models through Ollama or direct file imports. BlackBox auto-configures settings.",
-    icon: Layers,
-    colorClasses: "bg-purple-500/10 text-purple-400 border-purple-500/20",
-  },
-  {
-    number: "03",
-    title: "Chat & Create",
-    description: "Interact with your models through our intuitive chat interface or run them as tools.",
-    icon: MessageSquare,
-    colorClasses: "bg-cyan-500/10 text-cyan-400 border-cyan-500/20",
-  },
-  {
-    number: "04",
-    title: "Extend With Plugins",
-    description: "Enhance capabilities with our growing plugin ecosystem for specialized tasks and workflows.",
-    icon: Wand2,
-    colorClasses: "bg-amber-500/10 text-amber-400 border-amber-500/20",
-  },
+const STEPS = [
+  { n: "01", title: "Open BlackBox", body: "It runs in your browser, on this machine. Sign in locally — your account never leaves the device." },
+  { n: "02", title: "Connect a model", body: "Start Ollama and BlackBox finds your local models, or paste an OpenAI-compatible endpoint. The built-in Demo provider works with neither." },
+  { n: "03", title: "Give it work", body: "Chat, brief it by voice, build an image prompt, draft a song. Run threads in parallel, each with its own model and permission mode." },
+  { n: "04", title: "Approve and watch", body: "Actions arrive as approval cards. Every run leaves a trace — context, policy, tokens — that you can open and read." },
 ];
 
-export default function HowItWorksSection() {
-  const sectionRef = useRef<HTMLDivElement>(null);
-  const titleRef = useRef<HTMLDivElement>(null);
-  const stepsRef = useRef<HTMLDivElement>(null);
-  
-  useEffect(() => {
-    const titleObserver = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add("opacity-100");
-          entry.target.classList.remove("translate-y-10");
-        }
-      },
-      { threshold: 0.1 }
-    );
-    
-    const stepsObserver = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add("opacity-100");
-          entry.target.classList.remove("translate-y-10");
-        }
-      },
-      { threshold: 0.1 }
-    );
-    
-    if (titleRef.current) {
-      titleObserver.observe(titleRef.current);
-    }
-    
-    if (stepsRef.current) {
-      stepsObserver.observe(stepsRef.current);
-    }
-    
-    return () => {
-      if (titleRef.current) {
-        titleObserver.unobserve(titleRef.current);
+const TRACE_EVENTS = [
+  { t: "run.started", d: "Thread “Launch checklist” · model: Demo · mode: Ask" },
+  { t: "context.assembled", d: "2 memories · 1 workspace note · 412 tokens" },
+  { t: "policy.checked", d: "Save memory → needs approval · Draft reply → allowed" },
+  { t: "model.streaming", d: "Streaming reply into the thread panel" },
+  { t: "approval.requested", d: "“Save a memory” is waiting in your Approvals inbox" },
+  { t: "checkpoint.written", d: "Turn saved · changes visible in the Changes tab" },
+];
+
+/** §4 live element: press the button and watch a real-shaped run trace draw
+ *  itself; the finished trace stays exposed (live-draws / finished-exposes).
+ *  Replay happens only when you press again. */
+function HowItWorksSection() {
+  const [shown, setShown] = useState(0);
+  const [running, setRunning] = useState(false);
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => () => { if (timer.current) clearInterval(timer.current); }, []);
+
+  const runTrace = () => {
+    if (timer.current) clearInterval(timer.current);
+    setShown(0); setRunning(true);
+    let i = 0;
+    timer.current = setInterval(() => {
+      i += 1;
+      setShown(i);
+      if (i >= TRACE_EVENTS.length) {
+        if (timer.current) clearInterval(timer.current);
+        setRunning(false);
       }
-      if (stepsRef.current) {
-        stepsObserver.unobserve(stepsRef.current);
-      }
-    };
-  }, []);
+    }, 420);
+  };
 
   return (
-    <section
-      id="how-it-works" 
-      ref={sectionRef}
-      className="py-24 md:py-32 bg-gradient-to-b from-background to-background/95 relative overflow-hidden"
-    >
-      <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_center,rgba(124,58,237,0.1),rgba(124,58,237,0)_50%)]"></div>
-      
-      <div className="container mx-auto px-4">
-        <div
-          ref={titleRef} 
-          className="max-w-xl mx-auto text-center mb-16 md:mb-24 opacity-0 translate-y-10 transition-all duration-700"
-        >
-          <h2 className="text-3xl md:text-4xl font-bold mb-6">
-            <AnimatedText 
-              text="How BlackBox Works" 
-              className="block mb-2 bg-clip-text text-transparent bg-gradient-to-r from-purple-400 to-blue-400" 
-            />
-            <span className="text-foreground">Simple Yet Powerful</span>
-          </h2>
-          <p className="text-muted-foreground text-lg">
-            Get started with BlackBox in just a few steps. Our intuitive interface makes working with complex AI models surprisingly simple.
-          </p>
-        </div>
-        
-        <div
-          ref={stepsRef} 
-          className="max-w-5xl mx-auto opacity-0 translate-y-10 transition-all duration-700 delay-300"
-        >
-          <div className="relative">
-            <div className="absolute left-8 md:left-12 top-0 bottom-0 w-px bg-gradient-to-b from-purple-500/30 via-blue-500/30 to-transparent"></div>
-            
-            <div className="space-y-12 relative">
-              {steps.map((step, index) => (
-                <div key={index} className="flex flex-col md:flex-row md:items-start gap-4 md:gap-8 group">
-                  <div className={cn(
-                    "w-16 h-16 md:w-24 md:h-24 rounded-xl flex items-center justify-center border flex-shrink-0 relative z-10 transition-colors duration-300",
-                    step.colorClasses
-                  )}>
-                    <step.icon className="w-6 h-6 md:w-8 md:h-8" />
-                  </div>
-                  
-                  <div className="md:pt-3">
-                    <div className="flex items-center gap-3 mb-2">
-                      <span className="text-xl md:text-2xl font-bold text-muted-foreground/50">{step.number}</span>
-                      <h3 className="text-xl md:text-2xl font-semibold">{step.title}</h3>
-                    </div>
-                    <p className="text-muted-foreground max-w-xl">{step.description}</p>
-                  </div>
-                  
-                  {index < steps.length - 1 && (
-                    <div className="hidden md:flex items-center justify-center absolute left-8 md:left-12 mt-24 ml-0 md:ml-0">
-                      <ArrowRight className="w-4 h-4 text-blue-400/30 rotate-90" />
-                    </div>
-                  )}
-                </div>
-              ))}
+    <section id="how-it-works" style={{ padding: "var(--space-8) var(--space-3)" }}>
+      <div style={{ maxWidth: 1080, margin: "0 auto" }}>
+        <h2 style={{ fontSize: "clamp(28px,4vw,40px)", fontWeight: 300, letterSpacing: "-0.02em", color: "var(--color-ink)", margin: 0 }}>Start in four steps.</h2>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(230px,1fr))", gap: "var(--space-3)", marginTop: "var(--space-5)" }}>
+          {STEPS.map((s) => (
+            <div key={s.n} style={{ background: "var(--color-surface)", borderRadius: "var(--radius-lg)", padding: "var(--space-4)", boxShadow: "var(--shadow-card)" }}>
+              <div className="tnum" style={{ fontSize: 13, fontWeight: 700, color: "var(--color-accent)" }}>{s.n}</div>
+              <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--color-ink)", margin: "var(--space-2) 0 var(--space-1)" }}>{s.title}</h3>
+              <p style={{ fontSize: 14, lineHeight: 1.65, color: "var(--color-ink-muted)", margin: 0 }}>{s.body}</p>
             </div>
+          ))}
+        </div>
+
+        <div style={{ background: "var(--color-surface)", borderRadius: "var(--radius-lg)", boxShadow: "var(--shadow-card)", padding: "var(--space-4)", marginTop: "var(--space-4)" }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--space-3)", flexWrap: "wrap" }}>
+            <div>
+              <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--color-ink)", margin: 0 }}>Watch a run leave a trace</h3>
+              <p style={{ fontSize: 13.5, color: "var(--color-ink-muted)", margin: "var(--space-1) 0 0" }}>The same event shapes the app records for every real run.</p>
+            </div>
+            <BBButton level="secondary" loading={running} onClick={runTrace}>{shown > 0 && !running ? "Run the trace again" : "Run the trace"}</BBButton>
+          </div>
+          <div style={{ marginTop: "var(--space-3)", display: "flex", flexDirection: "column", gap: "var(--space-2)", minHeight: 48 }} aria-live="polite">
+            {shown === 0 && !running && <p style={{ fontSize: 13.5, color: "var(--color-ink-muted)", margin: 0 }}>Nothing has run yet. Press the button — the trace draws itself, then stays here to read.</p>}
+            {TRACE_EVENTS.slice(0, shown).map((e) => (
+              <div key={e.t} style={{ display: "flex", gap: "var(--space-3)", alignItems: "baseline", background: "var(--color-surface-2)", borderRadius: "var(--radius-sm)", padding: "var(--space-2) var(--space-3)" }}>
+                <code style={{ fontFamily: "var(--font-mono)", fontSize: 12.5, color: "var(--color-accent)", flex: "none" }}>{e.t}</code>
+                <span style={{ fontSize: 13.5, color: "var(--color-ink)" }}>{e.d}</span>
+              </div>
+            ))}
+            {shown >= TRACE_EVENTS.length && !running && (
+              <p style={{ fontSize: 13, color: "var(--color-ink-muted)", margin: 0 }}>Finished — and it stays finished. That is the whole point of a trace.</p>
+            )}
           </div>
         </div>
       </div>
     </section>
   );
 }
+
+export default HowItWorksSection;

@@ -77,7 +77,7 @@ export function AuthScreen({ onSession }: { onSession: (s: Session) => void }) {
             <div className="text-xs" style={{ color: "var(--bb-text-2)" }}>Your always-on agent, on your machine.</div>
           </div>
         </div>
-        <div className="mb-5 mt-6 flex justify-center"><SegPills id="auth-mode" accent options={[{ id: "signin", label: "Sign in" }, { id: "create", label: "Create account" }]} value={mode} onChange={(v) => { setMode(v as any); setErr(""); }} /></div>
+        <div className="mb-5 mt-6 flex justify-center"><SegPills id="auth-mode" options={[{ id: "signin", label: "Sign in" }, { id: "create", label: "Create account" }]} value={mode} onChange={(v) => { setMode(v as any); setErr(""); }} /></div>
         <div className="space-y-3">
           {mode === "create" && <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" className={inputCls2} autoFocus />}
           <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" type="email" className={inputCls2} autoFocus={mode === "signin"} onKeyDown={(e) => e.key === "Enter" && submit()} />
@@ -166,7 +166,7 @@ export function NudgesPanel({ nudges, onAccept, onDismiss }: any) {
         <div key={n.id} className="surface-3 sq-md flex flex-wrap items-center gap-3 px-4 py-3">
           <Sparkles size={15} style={{ color: "var(--bb-accent)" }} />
           <div className="min-w-[220px] flex-1 text-sm">{n.text}</div>
-          <button onClick={() => onAccept(n)} className="bb-accent-bg sq-sm px-3 py-1.5 text-xs font-bold">Accept — create schedule</button>
+          <button onClick={() => onAccept(n)} className="surface-3 sq-sm px-3 py-1.5 text-xs font-bold">Accept — create schedule</button>
           <button onClick={() => onDismiss(n)} className="surface-4 sq-sm px-3 py-1.5 text-xs font-semibold">Dismiss</button>
         </div>))}
       </div>
@@ -209,12 +209,12 @@ export function AgentsView({ state, setState, orchestrate, goThread }: any) {
                 <textarea value={a.prompt} onChange={(e) => patch(a.id, (x: any) => ({ ...x, prompt: e.target.value }))} rows={4} className={inputCls2} />
                 <div className="flex gap-2">
                   <select value={a.mode} onChange={(e) => patch(a.id, (x: any) => ({ ...x, mode: e.target.value }))} className="surface-2 sq-sm px-2 py-1.5 text-xs"><option value="plan">Plan</option><option value="ask">Ask</option><option value="auto">Auto</option></select>
-                  <button onClick={() => setEditId(null)} className="bb-accent-bg sq-sm px-3 py-1.5 text-xs font-bold">Done</button>
+                  <button onClick={() => setEditId(null)} className="surface-3 sq-sm px-3 py-1.5 text-xs font-bold">Done</button>
                 </div>
               </div>
             ) : (
               <div className="mt-3 flex gap-2">
-                <button onClick={() => goThread(a)} className="bb-accent-bg sq-sm px-3 py-2 text-xs font-bold">Brief {a.name}</button>
+                <button onClick={() => goThread(a)} className="surface-3 sq-sm px-3 py-2 text-xs font-bold">Brief {a.name}</button>
                 <button onClick={() => setEditId(a.id)} className="surface-3 sq-sm px-3 py-2 text-xs font-semibold">Edit prompt & mode</button>
               </div>
             )}
@@ -342,7 +342,7 @@ export function VaultView({ state, setState, testOllama, testOpenAI }: any) {
         <div className={card2}>
           <div className="flex items-center gap-2 text-[15px] font-semibold"><Cpu size={16} className="text-emerald-400" /> Ollama — local models</div>
           <div className="mt-2 text-sm" style={{ color: "var(--bb-text-2)" }}>{state.settings.ollamaUrl} · {state.settings.ollamaStatus}</div>
-          <button onClick={testOllama} className="bb-accent-bg sq-sm mt-3 px-3.5 py-2 text-xs font-bold">Test connection</button>
+          <button onClick={testOllama} className="surface-3 sq-sm mt-3 px-3.5 py-2 text-xs font-bold">Test connection</button>
           {state.settings.ollamaModels.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5">{state.settings.ollamaModels.map((m: string) => <span key={m} className="surface-3 rounded-full px-2.5 py-1 text-[11px]">{m}</span>)}</div>}
         </div>
         <div className={card2}>
@@ -352,7 +352,7 @@ export function VaultView({ state, setState, testOllama, testOpenAI }: any) {
             <input value={state.settings.openaiKey} onChange={(e) => setState((s: any) => ({ ...s, settings: { ...s.settings, openaiKey: e.target.value } }))} type="password" placeholder="API key" className={inputCls2} />
           </div>
           <div className="mt-2 text-xs" style={{ color: "var(--bb-text-3)" }}>Stored key: {mask(state.settings.openaiKey)} · Status: {state.settings.openaiStatus}</div>
-          <button onClick={testOpenAI} className="bb-accent-bg sq-sm mt-3 px-3.5 py-2 text-xs font-bold">Test connection</button>
+          <button onClick={testOpenAI} className="surface-3 sq-sm mt-3 px-3.5 py-2 text-xs font-bold">Test connection</button>
         </div>
         <div className={card2}>
           <Meta>Budgets (Nod spending pattern, for tokens)</Meta>

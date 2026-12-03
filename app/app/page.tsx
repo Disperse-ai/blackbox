@@ -87,6 +87,9 @@ export default function BlackBoxApp() {
  setLoaded(true);
  }, []);
  useEffect(() => { if (loaded) { try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch { /* quota */ } } }, [state, loaded]);
+ // Marketing hero deep-link (guide §4, rung 3): "Open this thread in BlackBox"
+ // carries the visitor's demo prompt into a fresh thread's composer.
+ useEffect(() => { if (!loaded) return; try { const hp = localStorage.getItem("blackbox-hero-prompt"); if (hp) { localStorage.removeItem("blackbox-hero-prompt"); newThread(); setInput(hp); setView("chat"); } } catch { /* private mode */ } }, [loaded]);
  useEffect(() => { if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight; }, [state.threads, view]);
  useEffect(() => {
  const h = (e: KeyboardEvent) => {
@@ -582,7 +585,7 @@ export default function BlackBoxApp() {
  <>
  <div className="mb-2 flex items-center justify-between px-2">
  <span className="bb-meta">Threads</span>
- <button onClick={() => newThread()} title="New thread (Ctrl+N)" className="bb-accent-bg flex h-6 w-6 items-center justify-center rounded-full"><Plus size={13} /></button>
+ <button onClick={() => newThread()} title="New thread (Ctrl+N)" className="surface-3 flex h-6 w-6 items-center justify-center rounded-full"><Plus size={13} /></button>
  </div>
  <div className="relative mb-2">
  <Search size={13} className="absolute left-3 top-3 text-[var(--bb-text-3)]" />
@@ -614,7 +617,7 @@ export default function BlackBoxApp() {
  </div>
  ))}
  </div>
- {!state.threads.length && <button onClick={seedDemo} className="bb-accent-bg sq-sm mt-3 w-full px-3 py-2 text-xs font-bold">Load demo conversation</button>}
+ {!state.threads.length && <button onClick={seedDemo} className="surface-3 sq-sm mt-3 w-full px-3 py-2 text-xs font-bold">Load demo conversation</button>}
  </div>
  </>
  )}
@@ -638,7 +641,7 @@ export default function BlackBoxApp() {
  <h1 className="text-2xl font-bold text-white">All your AI models. One control plane.</h1>
  <p className="mt-2 max-w-md text-sm leading-relaxed text-slate-400">T3-grade parallel threads and approvals, Nod-grade memory, schedules and an agent workspace — for chat, image, voice and music models, local-first. No account, no server: everything on this page lives in your browser.</p>
  <div className="mt-6 flex flex-wrap justify-center gap-2">
- <button onClick={() => newThread()} className="rounded-lg bg-gradient-to-r from-blue-600 to-purple-600 px-4 py-2.5 text-sm font-semibold text-white">Start a thread</button>
+ <button onClick={() => newThread()} className="bb-accent-bg sq-md px-4 py-2.5 text-sm font-bold">Start a thread</button>
  <button onClick={seedDemo} className="rounded-lg px-4 py-2.5 text-sm font-medium hover:bg-slate-900">Load demo conversation</button>
  <button onClick={() => setView("settings")} className="rounded-lg px-4 py-2.5 text-sm font-medium hover:bg-slate-900">Connect a real model</button>
  </div>
@@ -706,14 +709,14 @@ export default function BlackBoxApp() {
  </select>
  <button onClick={() => { const items = [...state.notes.map((n) => `Note: ${n.title}`), ...state.memories.map((m) => `Memory: ${m.text.slice(0, 30)}`)]; const nxt = items.find((i) => !contextChips.includes(i)); if (nxt) setContextChips([...contextChips, nxt]); else showToast("No more notes/memory to attach — create some first"); }} className="rounded-lg px-2 py-1.5 text-[11px] text-slate-300 hover:bg-slate-800" title="Attach a workspace note or memory as context">+ Context</button>
  <button onClick={() => setView("library")} className="rounded-lg px-2 py-1.5 text-[11px] text-slate-300 hover:bg-slate-800">Prompts</button>
- <button onClick={() => setContextOpen((v) => !v)} className={`rounded-full px-2.5 py-1.5 text-[11px] font-semibold ${contextOpen ? "bb-accent-bg" : "surface-3"}`} title="Preview exactly what context the next run sends (harness)">Context preview</button>
+ <button onClick={() => setContextOpen((v) => !v)} className={`rounded-full px-2.5 py-1.5 text-[11px] font-semibold ${contextOpen ? "surface-4" : "surface-3"}`} title="Preview exactly what context the next run sends (harness)">Context preview</button>
  <VoiceDictate onText={(txt) => setInput((v) => (v ? v + " " : "") + txt)} />
  <div className="ml-auto flex items-center gap-2">
  <span className="hidden text-[11px] text-slate-600 sm:block">{estimateTokens(input)} tok</span>
  {active.status === "working" ? (
  <button onClick={() => stop(active.id)} className="flex items-center gap-1.5 rounded-lg bg-red-600 px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-red-500"><Square size={13} /> Stop</button>
  ) : (
- <button onClick={() => send()} disabled={!input.trim()} className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-blue-600 to-purple-600 px-3.5 py-2 text-[13px] font-semibold text-white disabled:opacity-40"><Send size={13} /> Send</button>
+ <button onClick={() => send()} disabled={!input.trim()} className="bb-accent-bg flex items-center gap-1.5 sq-sm px-3.5 py-2 text-[13px] font-semibold disabled:opacity-40"><Send size={13} /> Send</button>
  )}
  </div>
  </div>
@@ -769,7 +772,7 @@ export default function BlackBoxApp() {
  )}
  {view === "settings" && settingsTab !== "providers" && (
  <ViewShell title="Settings" sub="Profile, appearance, policy and your data — providers live in their own tab (and in Vault).">
- <div className="mb-5"><SegPills id="settings-tabs" accent options={[{ id: "profile", label: "Profile" }, { id: "appearance", label: "Appearance" }, { id: "providers", label: "Providers" }, { id: "policy", label: "Policy" }, { id: "data", label: "Data" }]} value={settingsTab} onChange={setSettingsTab} /></div>
+ <div className="mb-5"><SegPills id="settings-tabs" options={[{ id: "profile", label: "Profile" }, { id: "appearance", label: "Appearance" }, { id: "providers", label: "Providers" }, { id: "policy", label: "Policy" }, { id: "data", label: "Data" }]} value={settingsTab} onChange={setSettingsTab} /></div>
  {settingsTab === "profile" && (
  <div className="sq surface-2 space-y-3 p-5">
  <div className="flex items-center gap-3"><div className="bb-accent-bg flex h-12 w-12 items-center justify-center rounded-full text-sm font-black">{initials(session.name)}</div>
@@ -807,7 +810,7 @@ export default function BlackBoxApp() {
  {view === "schedules" && <SchedulesView state={state} setState={setState} runTask={runTask} newThread={newThread} showToast={showToast} />}
  {view === "settings" && settingsTab === "providers" && (
  <div className="flex min-h-0 flex-1 flex-col">
- <div className="mx-auto w-full max-w-3xl shrink-0 px-5 pt-5"><SegPills id="settings-tabs" accent options={[{ id: "profile", label: "Profile" }, { id: "appearance", label: "Appearance" }, { id: "providers", label: "Providers" }, { id: "policy", label: "Policy" }, { id: "data", label: "Data" }]} value={settingsTab} onChange={setSettingsTab} /></div>
+ <div className="mx-auto w-full max-w-3xl shrink-0 px-5 pt-5"><SegPills id="settings-tabs" options={[{ id: "profile", label: "Profile" }, { id: "appearance", label: "Appearance" }, { id: "providers", label: "Providers" }, { id: "policy", label: "Policy" }, { id: "data", label: "Data" }]} value={settingsTab} onChange={setSettingsTab} /></div>
  <SettingsView state={state} setState={setState} testOllama={testOllama} testOpenAI={testOpenAI} />
  </div>
  )}
@@ -942,8 +945,8 @@ function ApprovalCard({ p, onDecide }: { p: ActionProposal; onDecide: (d: "appro
  {editing ? <textarea value={val} onChange={(e) => setVal(e.target.value)} rows={3} className="mt-2 w-full rounded-lg bg-slate-900 p-2 text-sm outline-none" /> :
  <div className="mt-1.5 text-sm leading-relaxed text-slate-300">{p.detail}</div>}
  <div className="mt-3 flex gap-2">
- {editing ? <button onClick={() => onDecide("edit", val)} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white">Approve edited</button> :
- <button onClick={() => onDecide("approve")} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white">Approve</button>}
+ {editing ? <button onClick={() => onDecide("edit", val)} className="sq-sm surface-3 px-3 py-1.5 text-xs font-bold">Approve edited</button> :
+ <button onClick={() => onDecide("approve")} className="sq-sm surface-3 px-3 py-1.5 text-xs font-bold">Approve</button>}
  <button onClick={() => setEditing((v) => !v)} className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-medium">{editing ? "Cancel edit" : "Edit"}</button>
  <button onClick={() => onDecide("deny")} className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-medium text-red-300">Deny</button>
  </div>

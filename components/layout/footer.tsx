@@ -11,7 +11,7 @@ export default function Footer() {
           <div className="md:col-span-1">
             <Link href="/" className="flex items-center space-x-2 mb-4">
               <Terminal className="h-6 w-6 text-primary" />
-              <span className="font-bold text-xl bg-clip-text text-transparent bg-gradient-to-r from-purple-500 via-blue-500 to-cyan-400">
+              <span style={{ fontWeight: 800, fontSize: 20, color: "var(--color-ink)" }}>
                 BlackBox
               </span>
             </Link>

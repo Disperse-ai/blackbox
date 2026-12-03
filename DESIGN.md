@@ -1,91 +1,145 @@
-# BlackBox Design System — v2
+# BlackBox Design System — v3
 
-Token-driven. Every visual decision in the `/app` UI resolves to a token in
-this file, implemented as CSS variables in `app/globals.css` (`--bb-*`) and
-Tailwind theme extensions in `tailwind.config.ts`. When Adam's own UI/UX
-guide arrives, re-skinning = changing token values here + in the `:root`
-block of `globals.css`. No component should hard-code a surface colour,
-radius, or spacing step.
-
-## Principles (learned from the research, see research-shots/LEARNINGS.md)
-
-1. **Tonal separation, never outlines.** Containers have NO border/outline.
-   Depth = flat tonal layers + one very soft shadow. (T3 aligns everything on
-   a strict grid; Nod groups by whitespace, not boxes.)
-2. **Squircles everywhere.** Every container, card, button, input, modal and
-   pill uses a large continuous corner. Implemented as `border-radius` from
-   the radius scale + `corner-shape: squircle` where the engine supports it
-   (Chromium 139+), radius alone as the graceful fallback.
-3. **Flat.** Solid tonal surfaces. One restrained brand accent. No glowy
-   multi-colour gradients, no glassmorphism, no neon.
-4. **8pt spacing, ruthless consistency.** Page padding 24, section gap 24,
-   card padding 16/20, row height 40 (comfortable) / 34 (compact), sidebar
-   row 36, type never smaller than 11px and only for meta labels.
-5. **Motion is information.** Springs (framer-motion, stiffness ~500,
-   damping ~40) for the sliding pill indicator, sidebar width, view
-   transitions. Nothing bounces for decoration.
+BlackBox's UI/UX guide, adopted 2026-12-03, stated in our own words. The rules
+below govern BOTH the marketing site and `/app`. Tokens are decided once, here
+and in `app/globals.css`; components consume tokens, never raw values.
 
 ## Tokens
 
-### Surfaces (flat tonal layers, dark-first)
-| Token | Value | Use |
-|---|---|---|
-| `--bb-bg` | `#0a0b0e` | app background |
-| `--bb-surface-1` | `#121317` | sidebar, top-level panels |
-| `--bb-surface-2` | `#191b20` | cards on bg |
-| `--bb-surface-3` | `#21242b` | cards on cards, inputs, hover |
-| `--bb-surface-4` | `#2b2f38` | active/pressed, selected rows |
-| `--bb-accent` | `#7c6cf0` (violet) | THE brand accent (user-selectable in Settings → Appearance) |
-| `--bb-accent-ink` | `#ffffff` | text on accent |
-| `--bb-text` | `#f2f3f5` | primary text |
-| `--bb-text-2` | `#a7abb6` | secondary |
-| `--bb-text-3` | `#6d7280` | meta/labels |
-| status | emerald `#34d399`, amber `#fbbf24`, sky `#38bdf8`, red `#f87171` | semantic only |
+```css
+--color-bg #0a0b0e · --color-surface #14161b · --color-surface-2 #1a1d24
+--color-ink #eef0f6 · --color-ink-muted #9aa1b5
+--color-accent #7c6cf0 (violet, user-selectable in /app Appearance)
+--color-accent-strong #6a56e8 (filled-primary shade — white on it is 5.11:1;
+  white on the raw accent is 3.99:1 and fails AA, so fills use the strong shade)
+--color-on-accent #ffffff · --color-border #23262e · --color-border-strong #4a4f5c
+--space-1..9: 4 / 8 / 16 / 24 / 32 / 48 / 64 / 96 / 128px  (8pt scale)
+--radius-xs/sm/md/lg/xl: 10 / 14 / 18 / 24 / 32px  (the squircle scale — one
+  radius scale, applied consistently per component class; containers are
+  borderless tonal surfaces, per product direction)
+--shadow-card / --shadow-lift: one brand-tinted (violet) multi-layer recipe,
+  never neutral grey
+--motion-micro 150ms · --motion-standard 300ms · --motion-hero 500ms
+--motion-ease cubic-bezier(0.16, 1, 0.3, 1)
+--btn-h-sm/md/lg: 32 / 40 / 48px · --btn-gap 16px
+Type: one family (Inter) + mono companion (JetBrains Mono); display weight 300
+with tight tracking on marketing; body ≥ 14px; tabular figures (.tnum) on all
+numeric cells and counters.
+```
 
-### Radius scale (squircles)
-`--bb-r-xs 10px` chips · `--bb-r-sm 14px` small buttons/inputs ·
-`--bb-r-md 18px` buttons, rows · `--bb-r-lg 24px` cards ·
-`--bb-r-xl 32px` panels, modals, composer · pills are fully round (999px)
-for the *track*, with the sliding thumb also 999px.
+## Signature motions (the only two exceptions to the motion tokens)
 
-### Spacing (8pt)
-`4 · 8 · 12 · 16 · 20 · 24 · 32 · 40 · 48`. Page padding: 24. Card padding:
-20 (16 compact). Section gap: 24. Inline gaps: 8/12.
+1. **The Collapse** (`--motion-signature-name: collapse`, stage
+   `--motion-signature-stage: 220vh`) — the marketing page's scroll-scrubbed
+   convergence: eight per-model tool cards scattered at angles collapse, as
+   you scroll, into one Command Center panel. Scroll-scrubbed, so its
+   duration is the stage length; its feel is the token easing family via
+   framer-motion `useScroll`/`useTransform`. End state (collapsed, panel at
+   full opacity, cards as a faint orderly ring) is intentional and constant.
+2. **The Pulse** (`--motion-signature-pulse: 2400ms`) — the voice orb breathe,
+   its fast ring (÷2.5), its slow spin (×6), the streaming/status pulse
+   (Tailwind `animate-pulse` is bound to this token). Loops are allowed only
+   where the loop IS the state (listening, streaming, live counters).
 
-### Type scale
-Display 28/34 semibold (Command Center greeting, HUD clock excluded) ·
-Title 20/26 semibold · Headline 15/20 semibold · Body 14/20 ·
-Small 13/18 · Meta 11/14 medium, uppercase tracking .08em for section labels.
-Font: Inter (site default), tabular numerals for clocks/counters.
+Everything else: durations ∈ {150, 300, 500}ms, easing = the token (enforced
+by a CSS rule that re-points every utility/library transition's timing
+function at the token), framer-motion via `lib/motion.ts` (springs in /app
+are velocity-based and resolve to no CSS transition). Loops that are not a
+demonstration are banned; animations end in an intentional constant state
+(live-draws / finished-exposes). `@media (prefers-reduced-motion: reduce)`
+makes all CSS motion instant, and the Collapse renders its static end state.
 
-### Pills & segmented controls
-Track: surface-3, fully round, 4px inset padding. Thumb: surface-4 (or accent
-for primary mode switches) sliding with `layoutId` spring. Text 12px medium.
-Hover: thumb brightens one tonal step. No borders, ever.
+## Buttons (the ladder)
 
-### Sidebar spec
-Expanded 264px ↔ icon rail 76px, spring-animated width (framer-motion).
-Groups: Overview / Work / Studios & Tools / Knowledge / System, labels are
-meta-type. Active item: surface-3 squircle pill with a sliding `layoutId`
-indicator + accent icon. Top: presence card (orb dot + global agent status).
-Bottom: signed-in user (avatar initials on accent, name, sign out).
-Thread list lives under Threads nav when expanded, rows 40px, status dot 8px.
+`.btn` + `BBButton` (`components/ui/bb-button.tsx`): **primary** (accent-strong
+fill, white text) · **secondary** (accent tint + strong-border outline, ink
+text — never full-saturation accent text/border) · **tertiary** (transparent,
+accent text) · **ghost** (transparent, neutral) · **link** (inline). Danger is
+orthogonal (red at any level; irreversible actions confirm first). Six states
+each: default / hover / focus (2px accent ring, `:focus-visible`, global and
+non-negotiable) / active (scale .98) / disabled (45% opacity) / loading
+(spinner replaces the icon slot, width kept, `aria-busy`). Labels start with a
+verb. Heights 32/40/48, group gap 16px.
 
-### Density
-`comfortable` (default) and `compact` — one token set
-(`--bb-row`, `--bb-pad`) switched by a class on the app root; Settings →
-Appearance controls it. Accent is also a token (violet/blue/cyan/rose).
+**One primary per view.** Nav has ZERO filled buttons (ghost Sign in +
+tertiary Launch). The homepage carries the same primary ("Launch BlackBox
+for free") at the hero and at the closing — never co-visible, same command
+repeated per the command → proof → command register. In /app: Command Center
+= Push to talk; Chat = Send (Stop, danger, replaces it while working; the
+empty-state Start a thread is primary only while no thread exists);
+Agents = Run the team; Auth = submit; Settings→Data = Export; Browser view
+= Go. Everything else is tonal/secondary. Logo marks and user avatars use the
+accent fill as identity, not as actions. Selected states (segmented pills,
+inspector tabs) use neutral surface fills, not the accent.
 
-### Motion
-Spring: `{ type: "spring", stiffness: 500, damping: 40, mass: 0.9 }`.
-View transition: 160ms fade + 6px rise. Sidebar: spring width. Orb: slow
-2.4s breathing scale when listening, faster pulse when working, TTS waveform
-bars when speaking — all driven by real presence state, never decorative loops
-on content pages (HUD excepted, where ambient motion is the point).
+## Copy
 
-## Hard rules (audited in code)
-- No `border-*` on containers in `/app` (focus rings on inputs are an
-  accessibility state, not a container outline — they use the accent at 40%).
-- No multi-colour gradients in the app shell. The single accent may be used
-  as a flat fill.
-- Every interactive element is ≥ 32px tall, squircle, and does something real.
+Headlines are orders: ≤ 5 words, at least one imperative ("Run every model
+locally." — 4 words). Subheads: exactly one sentence, category in product
+nouns, no adjectives, at most one play on words. CTAs: verb + outcome + cost
+where true ("Launch BlackBox for free" — it is free). Register by section:
+hero commands, product demonstrates, proof evidences, pricing is plain
+clarity, closing commands again with the SAME CTA. /app empty states are a
+command plus one primary, never an apology.
+
+## Show the action
+
+The hero is the product: a live mini-BlackBox (real Demo-provider engine,
+streaming, run trace, "Open this thread in BlackBox" deep-link into /app).
+No screenshots, mockups or skeletons of the product anywhere on the site.
+Product sections use live elements (the run-trace player draws real harness
+event shapes and leaves the finished trace exposed).
+
+## Proof
+
+Numbers must be real or lived — never fabricated. The v1/v2-inherited stats
+("500+ models", "2,500+ users", "4.9/5") and invented named testimonials were
+deleted in v3. Proof now = live counters of what the hero demo has actually
+done on the visitor's device (prompts run, tokens streamed — ticking while
+it streams) + facts computed from the code (3 providers, plugin count, guide
+count) with source links. One proof element per viewport.
+
+## Colour, space, depth
+
+~90% neutral; the one accent at full saturation only on the primary fill and
+tertiary/link text. No gradients in UI chrome (the v3 site has none; the one
+historical hero motif was removed). Section rhythm 96px on marketing
+(--space-8, inside the 80–120 band). Containers: flat tonal surfaces,
+squircle radii, no outlines — hairline/strong borders exist only as component
+tokens (secondary buttons, inputs). Ink is a blue-leaning off-white on deep
+navy-near-black in the dark theme (navy, not pure black, as the base hue).
+
+## Documented deviations
+
+- **Touch targets:** A5's floor (24×24 CSS px) passes everywhere; the 44pt
+  ideal is met by all primary CTAs (48px) and main controls (40px), but dense
+  desktop chrome (nav links, demo chips, /app sidebar rows and icon buttons,
+  27–40px) sits below 44pt by design — this is a desktop control surface, and
+  the sm/md heights are the guide's own 32/40 scale. Revisit if a touch-first
+  surface ships.
+- **Homepage primary count:** 2 per page (hero + closing), 1 per viewport —
+  mandated by the repeat-the-command register.
+- **A9 scope:** token audit covers hex/rgb and spacing/radius properties in
+  component code; type sizes (display clamps) and fixed layout geometry
+  (panel widths, stage coordinates) are not spacing tokens.
+- **Vault view has no primary** — it is a status/connections view; its
+  actions (Test connection) are secondary by design.
+
+## Acceptance (v3 run, 2026-12-03 — tb/Chromium FHD + scripts)
+
+A1 primaries per route: / = 1 per viewport (hero; closing repeats), /pricing 1,
+/download 1, /docs 0 (nav tertiary only), /app Command 1, Chat 1, Agents 1,
+Vault 0 — PASS. A2 verb-first labels, blocklist clean — PASS. A3 headline
+4 words + imperative — PASS. A4 subhead 1 sentence — PASS. A5 ≥24px floor
+everywhere, 44pt per deviation note — PASS. A6 contrast from tokens: ink/bg
+17.3, muted/bg 7.6, accent-text/bg 4.9, white/accent-strong 5.1 — PASS.
+A7 reduced-motion: global rule shipped in production CSS + Collapse static
+end state via useReducedMotion (tb has no media-emulation command; verified
+by construction) — PASS with note. A8 hero: zero product <img>/mockups on
+all routes — PASS. A9 token-only audit on new/changed code — PASS.
+A10 :focus-visible ring shipped; programmatic focus shows 2px accent
+outline — PASS. A11 computed-style audit on /, /pricing, /download, /docs,
+/app: no off-token durations or easings after enforcement rules — PASS.
+M1 5-second test: needs 5 humans — NOT RUN, protocol ready. M2–M7: run via
+the tb screenshot protocol (see blackbox-screenshots/v3/); M3 blur test
+passes (headline + primary dominate); M6 end states verified in stills.
