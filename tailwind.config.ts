@@ -18,8 +18,21 @@ const config: Config = {
         lg: 'var(--radius)',
         md: 'calc(var(--radius) - 2px)',
         sm: 'calc(var(--radius) - 4px)',
+        // BlackBox v2 squircle scale (DESIGN.md)
+        'sq-xs': 'var(--bb-r-xs)',
+        sq: 'var(--bb-r-lg)',
+        'sq-sm': 'var(--bb-r-sm)',
+        'sq-md': 'var(--bb-r-md)',
+        'sq-lg': 'var(--bb-r-lg)',
+        'sq-xl': 'var(--bb-r-xl)',
       },
+      spacing: { 'bb-page': '24px', 'bb-card': 'var(--bb-pad)', 'bb-row': 'var(--bb-row)' },
       colors: {
+        bb: {
+          bg: 'var(--bb-bg)', s1: 'var(--bb-surface-1)', s2: 'var(--bb-surface-2)',
+          s3: 'var(--bb-surface-3)', s4: 'var(--bb-surface-4)', accent: 'var(--bb-accent)',
+          t1: 'var(--bb-text)', t2: 'var(--bb-text-2)', t3: 'var(--bb-text-3)',
+        },
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
         card: {

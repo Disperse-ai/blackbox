@@ -80,3 +80,80 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* ============ BlackBox v2 design tokens (see DESIGN.md) ============ */
+:root {
+  --bb-bg: #0a0b0e;
+  --bb-surface-1: #121317;
+  --bb-surface-2: #191b20;
+  --bb-surface-3: #21242b;
+  --bb-surface-4: #2b2f38;
+  --bb-accent: #7c6cf0;
+  --bb-accent-ink: #ffffff;
+  --bb-text: #f2f3f5;
+  --bb-text-2: #a7abb6;
+  --bb-text-3: #6d7280;
+  --bb-r-xs: 10px;
+  --bb-r-sm: 14px;
+  --bb-r-md: 18px;
+  --bb-r-lg: 24px;
+  --bb-r-xl: 32px;
+  --bb-row: 40px;
+  --bb-pad: 20px;
+  --bb-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+.bb-density-compact { --bb-row: 34px; --bb-pad: 14px; }
+
+/* The /app shell: squircles + no container outlines, enforced globally so
+   no legacy v1 class combination can reintroduce a box. */
+.bb-app { background: var(--bb-bg); color: var(--bb-text); }
+.bb-app *, .bb-app *::before, .bb-app *::after { corner-shape: squircle; }
+.bb-app [class*="border-slate-"], .bb-app [class*="border-purple-"], .bb-app [class*="border-amber-"],
+.bb-app [class*="border-red-"], .bb-app [class*="border-cyan-"], .bb-app [class*="border-emerald-"] {
+  border-color: transparent !important;
+}
+.bb-app .rounded { border-radius: var(--bb-r-sm) !important; }
+.bb-app .rounded-md { border-radius: var(--bb-r-sm) !important; }
+.bb-app .rounded-lg { border-radius: var(--bb-r-md) !important; }
+.bb-app .rounded-xl { border-radius: var(--bb-r-lg) !important; }
+.bb-app .rounded-2xl { border-radius: var(--bb-r-xl) !important; }
+.bb-app .rounded-full { border-radius: 999px !important; }
+.bb-app aside, .bb-app header { background: var(--bb-surface-1) !important; }
+.bb-app main { background: var(--bb-bg) !important; }
+.bb-app [class*="bg-slate-900"] { background-color: var(--bb-surface-2) !important; }
+.bb-app [class*="bg-slate-800"] { background-color: var(--bb-surface-3) !important; }
+.bb-app [class*="hover:bg-slate-800"]:hover, .bb-app [class*="hover:bg-slate-700"]:hover,
+.bb-app [class*="hover:bg-slate-900"]:hover { background-color: var(--bb-surface-4) !important; }
+.bb-app [class*="bg-gradient-to-r"], .bb-app [class*="bg-gradient-to-br"] {
+  background-image: none !important; background-color: var(--bb-accent) !important; color: var(--bb-accent-ink) !important;
+}
+.bb-app input, .bb-app textarea, .bb-app select { background-color: var(--bb-surface-2); }
+.bb-app input:focus, .bb-app textarea:focus, .bb-app select:focus {
+  outline: 2px solid color-mix(in srgb, var(--bb-accent) 45%, transparent); outline-offset: 0;
+}
+.bb-app ::-webkit-scrollbar { width: 10px; height: 10px; }
+.bb-app ::-webkit-scrollbar-thumb { background: var(--bb-surface-4); border-radius: 999px; border: 3px solid var(--bb-bg); }
+.bb-app ::-webkit-scrollbar-track { background: transparent; }
+
+.sq { border-radius: var(--bb-r-lg); corner-shape: squircle; }
+.sq-sm { border-radius: var(--bb-r-sm); corner-shape: squircle; }
+.sq-md { border-radius: var(--bb-r-md); corner-shape: squircle; }
+.sq-xl { border-radius: var(--bb-r-xl); corner-shape: squircle; }
+.surface-1 { background: var(--bb-surface-1); }
+.surface-2 { background: var(--bb-surface-2); }
+.surface-3 { background: var(--bb-surface-3); }
+.surface-4 { background: var(--bb-surface-4); }
+.bb-shadow { box-shadow: var(--bb-shadow); }
+.bb-accent-bg { background: var(--bb-accent); color: var(--bb-accent-ink); }
+.bb-accent-text { color: var(--bb-accent); }
+.bb-meta { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--bb-text-3); }
+
+@keyframes bb-breathe { 0%, 100% { transform: scale(1); opacity: .55; } 50% { transform: scale(1.12); opacity: .9; } }
+@keyframes bb-spin-slow { to { transform: rotate(360deg); } }
+.orb-ring { animation: bb-breathe 2.4s ease-in-out infinite; }
+.orb-ring-fast { animation: bb-breathe 0.9s ease-in-out infinite; }
+.orb-spin { animation: bb-spin-slow 14s linear infinite; }
+
+.orb-core { border-radius: 50% !important; }
+.bb-app input.bg-transparent { background-color: transparent !important; }
+.bb-app [class*="bg-blue-600/"] { background-color: var(--bb-surface-3) !important; }
