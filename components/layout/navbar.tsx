@@ -65,9 +65,9 @@ export default function Navbar() {
 
         <div className="hidden md:flex items-center space-x-4">
           <ModeToggle />
-          <Link href="/download">
+          <Link href="/app">
             <Button className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-medium">
-              Download Alpha
+              Launch App
             </Button>
           </Link>
         </div>
