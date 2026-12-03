@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Check } from "lucide-react";
+import Link from "next/link";
 import Navbar from "@/components/layout/navbar";
 import { PageTransition } from "@/components/ui/page-transition";
 
@@ -104,17 +105,29 @@ export default function PricingPage() {
                     ))}
                   </ul>
 
-                  <Button
-                    className={`w-full ${
-                      plan.popular
-                        ? "bg-gradient-to-r from-purple-600 to-blue-600"
-                        : "bg-card hover:bg-card/80"
-                    }`}
-                  >
-                    {plan.name === "Enterprise"
-                      ? "Contact Sales"
-                      : "Get Started"}
-                  </Button>
+                  {plan.name === "Enterprise" ? (
+                    <a
+                      href="https://github.com/Disperse-ai/blackbox/issues"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <Button className="w-full bg-card hover:bg-card/80">
+                        Contact via GitHub
+                      </Button>
+                    </a>
+                  ) : (
+                    <Link href="/download">
+                      <Button
+                        className={`w-full ${
+                          plan.popular
+                            ? "bg-gradient-to-r from-purple-600 to-blue-600"
+                            : "bg-card hover:bg-card/80"
+                        }`}
+                      >
+                        Get Started
+                      </Button>
+                    </Link>
+                  )}
                 </div>
               ))}
             </div>

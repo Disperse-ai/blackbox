@@ -3,7 +3,6 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
   ChevronRight,
-  Search,
   Book,
   Code,
   Puzzle,
@@ -16,7 +15,15 @@ import { DocPagination } from "@/components/docs/doc-pagination";
 import { TableOfContents } from "@/components/docs/table-of-contents";
 import { DocContent } from "@/components/docs/doc-content";
 import { PageTransition } from "@/components/ui/page-transition";
-import { docCategories, getDocBySlug, getAdjacentDocs } from "@/lib/docs";
+import { docCategories, getDocBySlug, getAdjacentDocs, getAllDocSlugs } from "@/lib/docs";
+import { DocSearch } from "@/components/docs/doc-search";
+
+// Required for the static export (output: "export"): pre-render the docs
+// index (/docs, empty slug) plus every doc slug defined in lib/docs.ts.
+export function generateStaticParams() {
+  const slugs = Array.from(new Set(getAllDocSlugs()));
+  return [{ slug: [] }, ...slugs.map((slug) => ({ slug: [slug] }))];
+}
 
 export default function DocsPage({ params }: { params: { slug?: string[] } }) {
   const slug = params.slug?.[0];
@@ -49,14 +56,7 @@ export default function DocsPage({ params }: { params: { slug?: string[] } }) {
               {/* Sidebar */}
               <div className="col-span-12 md:col-span-3">
                 <div className="sticky top-24 space-y-6">
-                  <div className="relative">
-                    <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-                    <input
-                      type="text"
-                      placeholder="Search docs..."
-                      className="w-full h-9 pl-9 pr-4 rounded-md bg-card/50 border border-border/50 focus:border-purple-500/50 focus:ring focus:ring-purple-500/20 transition-all duration-300 text-sm"
-                    />
-                  </div>
+                  <DocSearch compact />
 
                   <div className="space-y-6">
                     {docCategories.map((category, index) => (
@@ -101,14 +101,10 @@ export default function DocsPage({ params }: { params: { slug?: string[] } }) {
 
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
                       {docCategories.map((category, index) => {
-                        const IconComponent = {
-                          Book,
-                          Code,
-                          Puzzle,
-                          Zap,
-                          GraduationCap
-                        }[category.icon as keyof typeof { Book: any, Code: any, Puzzle: any, Zap: any, GraduationCap: any }];
-                        
+                        const iconMap = { Book, Code, Puzzle, Zap, GraduationCap };
+                        const IconComponent =
+                          iconMap[category.icon as keyof typeof iconMap];
+
                         return (
                           <div
                             key={index}
@@ -181,10 +177,12 @@ export default function DocsPage({ params }: { params: { slug?: string[] } }) {
                             </p>
                           </li>
                         </ul>
-                        <Button variant="outline" className="mt-6 w-full">
-                          View All Updates
-                          <ArrowRight className="ml-2 h-4 w-4" />
-                        </Button>
+                        <Link href="/docs/plugin-architecture">
+                          <Button variant="outline" className="mt-6 w-full">
+                            Read the Plugin Docs
+                            <ArrowRight className="ml-2 h-4 w-4" />
+                          </Button>
+                        </Link>
                       </div>
 
                       <div className="bg-card/50 border border-border/50 rounded-xl p-8">
@@ -194,15 +192,24 @@ export default function DocsPage({ params }: { params: { slug?: string[] } }) {
                           connect with other developers.
                         </p>
                         <div className="space-y-4">
-                          <Button variant="outline" className="w-full">
-                            Join Discord
-                          </Button>
-                          <Button variant="outline" className="w-full">
-                            GitHub Discussions
-                          </Button>
-                          <Button variant="outline" className="w-full">
-                            Stack Overflow
-                          </Button>
+                          <a
+                            href="https://github.com/Disperse-ai/blackbox"
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            <Button variant="outline" className="w-full">
+                              GitHub Repository
+                            </Button>
+                          </a>
+                          <a
+                            href="https://github.com/Disperse-ai/blackbox/issues"
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            <Button variant="outline" className="w-full">
+                              GitHub Issues
+                            </Button>
+                          </a>
                         </div>
                       </div>
                     </div>

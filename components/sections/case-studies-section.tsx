@@ -142,7 +142,7 @@ export default function CaseStudiesSection() {
                         display: Math.abs(activeIndex - index) <= 1 ? "block" : "none" 
                       }}
                     >
-                      <p className="text-xl md:text-2xl italic mb-4">"{testimonial.quote}"</p>
+                      <p className="text-xl md:text-2xl italic mb-4">&ldquo;{testimonial.quote}&rdquo;</p>
                     </div>
                   ))}
                 </div>

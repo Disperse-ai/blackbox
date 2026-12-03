@@ -2,8 +2,9 @@
 
 import React, { useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, Github, Twitter, Cpu, Lock, Zap } from "lucide-react";
+import { ArrowRight, Github, BookOpen, Cpu, Lock, Zap } from "lucide-react";
 import AnimatedText from "@/components/ui/animated-text";
+import Link from "next/link";
 
 export default function CtaSection() {
   const sectionRef = useRef<HTMLDivElement>(null);
@@ -80,27 +81,36 @@ export default function CtaSection() {
                 </p>
                 
                 <div className="flex flex-col sm:flex-row gap-4">
-                  <Button size="lg" className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-medium px-8 py-6 h-auto">
-                    Get Early Access
-                    <ArrowRight className="ml-2 h-5 w-5" />
-                  </Button>
-                  <Button size="lg" variant="outline" className="border-blue-500/30 text-blue-400 hover:bg-blue-500/10 hover:text-blue-300 px-8 py-6 h-auto">
-                    <Github className="mr-2 h-5 w-5" />
-                    GitHub Repo
-                  </Button>
+                  <Link href="/download">
+                    <Button size="lg" className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white font-medium px-8 py-6 h-auto">
+                      Get Early Access
+                      <ArrowRight className="ml-2 h-5 w-5" />
+                    </Button>
+                  </Link>
+                  <a href="https://github.com/Disperse-ai/blackbox" target="_blank" rel="noreferrer">
+                    <Button size="lg" variant="outline" className="border-blue-500/30 text-blue-400 hover:bg-blue-500/10 hover:text-blue-300 px-8 py-6 h-auto">
+                      <Github className="mr-2 h-5 w-5" />
+                      GitHub Repo
+                    </Button>
+                  </a>
                 </div>
               </div>
               
               <div className="pt-8 mt-8 border-t border-blue-500/20">
                 <p className="text-sm text-muted-foreground mb-4">Join the community</p>
                 <div className="flex gap-4">
-                  <Button variant="outline" size="sm" className="rounded-full border-blue-500/30 text-blue-400 hover:bg-blue-500/10 hover:text-blue-300">
-                    <Twitter className="mr-2 h-4 w-4" />
-                    Twitter
-                  </Button>
-                  <Button variant="outline" size="sm" className="rounded-full border-purple-500/30 text-purple-400 hover:bg-purple-500/10 hover:text-purple-300">
-                    Discord
-                  </Button>
+                  <a href="https://github.com/Disperse-ai/blackbox" target="_blank" rel="noreferrer">
+                    <Button variant="outline" size="sm" className="rounded-full border-blue-500/30 text-blue-400 hover:bg-blue-500/10 hover:text-blue-300">
+                      <Github className="mr-2 h-4 w-4" />
+                      GitHub
+                    </Button>
+                  </a>
+                  <Link href="/docs">
+                    <Button variant="outline" size="sm" className="rounded-full border-purple-500/30 text-purple-400 hover:bg-purple-500/10 hover:text-purple-300">
+                      <BookOpen className="mr-2 h-4 w-4" />
+                      Documentation
+                    </Button>
+                  </Link>
                 </div>
               </div>
             </div>

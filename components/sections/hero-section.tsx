@@ -1,3 +1,5 @@
+"use client";
+
 import { useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import AnimatedText from "@/components/ui/animated-text";
@@ -58,8 +60,8 @@ export default function HeroSection() {
 
           <p className="text-lg md:text-xl text-muted-foreground mb-8 max-w-2xl mx-auto">
             BlackBox runs all your local AI models from a single interface. From
-            image generation to synthetic voices, whatever model you have, we'll
-            run it.
+            image generation to synthetic voices, whatever model you have, we
+            will run it.
           </p>
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
@@ -72,13 +74,15 @@ export default function HeroSection() {
                 <ArrowRight className="ml-2 h-5 w-5" />
               </Button>
             </Link>
-            <Button
-              size="lg"
-              variant="outline"
-              className="border-purple-500/30 text-purple-400 hover:bg-purple-500/10 hover:text-purple-300 px-8 py-6 h-auto"
-            >
-              Watch Demo
-            </Button>
+            <Link href="#how-it-works">
+              <Button
+                size="lg"
+                variant="outline"
+                className="border-purple-500/30 text-purple-400 hover:bg-purple-500/10 hover:text-purple-300 px-8 py-6 h-auto"
+              >
+                See How It Works
+              </Button>
+            </Link>
           </div>
         </div>
 
@@ -103,7 +107,7 @@ export default function HeroSection() {
                   <div className="h-8 bg-slate-800 rounded-md"></div>
                   <div className="space-y-2">
                     <div className="h-6 bg-blue-500/20 rounded-md flex items-center px-2">
-                      <span className="text-xs text-blue-400">ChatGPT</span>
+                      <span className="text-xs text-blue-400">Local LLM</span>
                     </div>
                     <div className="h-6 bg-slate-800/60 rounded-md"></div>
                     <div className="h-6 bg-slate-800/60 rounded-md"></div>

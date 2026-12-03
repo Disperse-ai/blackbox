@@ -6,11 +6,11 @@ interface DocPaginationProps {
   prevDoc?: {
     title: string;
     slug: string;
-  };
+  } | null;
   nextDoc?: {
     title: string;
     slug: string;
-  };
+  } | null;
 }
 
 export function DocPagination({ prevDoc, nextDoc }: DocPaginationProps) {
