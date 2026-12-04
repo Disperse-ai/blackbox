@@ -1,7 +1,7 @@
 // BlackBox v1 engine: pure helpers shared by the /app control plane.
 // Everything here runs client-side. No backend, no telemetry.
 
-export type ProviderId = "demo" | "ollama" | "openai";
+export type ProviderId = "demo" | "ollama" | "openai" | "anthropic" | "xai" | "openrouter" | "custom";
 export type PermissionMode = "plan" | "ask" | "auto";
 export type ThreadStatus = "idle" | "working" | "waiting-approval" | "waiting-input" | "done" | "error";
 export type ModeId = "chat" | "image" | "voice" | "music";

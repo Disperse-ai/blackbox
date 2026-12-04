@@ -1,10 +1,31 @@
-# GRADES.md — BlackBox graded against its own UI guide, v4
+# GRADES.md — BlackBox graded against its own UI guide, v5
 
 Grades use the team's shorthand: **L1** = static or non-compliant, **L2** =
 compliant but static, or one real flaw, **L3** = live, honest, token-consistent.
-"Before" is the v3 state (graded 2026-12-03); "After" is v4, graded from the
-shipped build and the v4 screenshot set (`blackbox-screenshots/v4/`). No section
-gets L3 without evidence; the evidence is named.
+**L4** (added in v5, per Adam's "level 4 everything" bar) = guide-exemplary:
+live, honest, token-consistent AND animated on the motion tokens, with the
+interaction itself demonstrating the feature. "Before" in the v5 table is the
+v4 state; "After" is v5, graded from the shipped build and the v5 screenshot
+set (`blackbox-screenshots/v5/`). No grade without evidence; the evidence is
+named.
+
+## v5 changes (2026-12-03)
+
+| Surface | Before | After | What changed / evidence |
+|---|---|---|---|
+| App sidebar | L2 | **L4** | ~14 flat nav items compacted into animated clusters — Command / Work / Create / Inspect + a bottom Vault/Library/Settings cluster — with per-cluster expand/collapse on the motion tokens, open state persisted, badges kept, icons-rail collapse unchanged. Evidence: `v5/02-command-sidebar.png`. |
+| Dropdowns (app-wide) | L1 | **L4** | Every native `<select>` (15) replaced by one token-styled animated Dropdown: squircle trigger, rotating chevron, motion-token popover with the shared lift shadow, group labels, status dots, Escape/outside-click close, focus ring. Grep-verified: 0 native selects remain in the /app UI. Evidence: thread header + Harness inspector in `v5/06`, `v5/07`. |
+| Providers / Vault | L2 | **L4** | Seven real providers as cards (Demo labelled offline, Ollama, OpenAI, Anthropic, xAI/Grok, OpenRouter, Custom): Vault-only keys, editable base URLs where meaningful, model chips, and a Test button that shows the REAL result (verified live in tb: "Ollama test failed: could not reach http://localhost:11434 — Failed to fetch" — honest failure on a machine without Ollama). All non-demo providers stream through one real streaming path. Evidence: `v5/03-vault-providers.png`. |
+| Subscriptions | — | **L3** | New. Honest cards for ChatGPT, Claude and Grok subscriptions: no fake sign-in buttons (a web app cannot consume a consumer subscription), and the two paths that genuinely work — an API key for the same provider, or a signed-in local agent/CLI added as a Box via the working endpoint form. Capped at L3: the local-endpoint path is wired but only as good as the endpoint the user runs. Evidence: `v5/04-vault-subscriptions-boxes.png`. |
+| Boxes | — | **L3** | New (Nod pattern). "This browser" built-in box + user endpoint boxes (add/test/delete, real test results). Per-agent box assignment in the editor; endpoint boxes lend their URL to Ollama/Custom runs; every run trace names its box (verified: "Box: This browser" in a live trace, `v5/08`). Capped at L3 until a second real box class (a remote agent server) is exercised end-to-end. |
+| Harness — Runtimes | L3 | **L4** | New Runtimes group: per-agent live runtime state, box, provider/model, token totals, active runs, Pause/Resume (a paused agent's run is refused, traced and toasted — never silently), Cancel per live run. Plus the v4 per-agent inspector, now with Box dropdown + Paused toggle. Evidence: `v5/06-harness-runtimes.png`, `v5/08-harness-trace-box.png`. |
+| Agents — Relay-ready | L3 | **L3** | Per-agent config Export (JSON download/copy) and Import (textarea/file, new id assigned) — the local groundwork for Relay. Honest copy: no Relay API exists yet, nothing is sent anywhere. Kept at L3 until Relay import actually lands on the other side. Evidence: `v5/05-agents-relay.png`. |
+| Studios | L2 | **L3** | Five studios folded into ONE sidebar item with an in-view animated switcher — same studios, one click, no nav sprawl. |
+
+Open gaps carried honestly: How-it-works is still a labelled replay (L2);
+docs body typography still partly legacy (L2); subscription consumption from
+a web app remains impossible by the providers' own design — the app says so
+instead of faking it; Boxes have exactly one exercised box class so far.
 
 Rules applied (from the internal UI/UX guide, paraphrased in our own words):
 one primary action per view · verb-first CTAs with outcome + cost · a live

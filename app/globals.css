@@ -272,3 +272,6 @@ button[data-state][aria-expanded], button[data-state][aria-expanded] svg {
 /* A6 in /app: accent fills use the strong shade (follows the user's accent
    choice via color-mix) so white labels pass contrast. */
 .bb-accent-bg { background-color: color-mix(in srgb, var(--bb-accent) 80%, black) !important; }
+
+/* v5: custom dropdown popover — one brand-tinted shadow recipe, no borders */
+.bb-dropdown-pop { box-shadow: var(--shadow-lift); }

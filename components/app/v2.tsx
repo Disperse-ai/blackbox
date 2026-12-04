@@ -1,14 +1,17 @@
 "use client";
 // BlackBox v2 views — built entirely on the DESIGN.md token system:
 // squircles, flat tonal surfaces, no container outlines, animated pills.
-import React, { useEffect, useMemo, useState } from "react";
-import { motion } from "framer-motion";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertTriangle, ArrowRight, Bot, Brain, CalendarClock, Check, Clock, Cpu, Eye, KeyRound,
-  Loader2, Lock, Mic, Play, Plus, RotateCcw, ShieldCheck, Sparkles, Trash2, Volume2, X, Zap,
+  ChevronDown, Copy, Download, Loader2, Lock, Mic, Pause, Play, Plus, RotateCcw, ShieldCheck, Sparkles, Trash2, Upload, Volume2, X, Zap,
 } from "lucide-react";
 import { createAccount, demoAccount, initials, sessionFor, verifySignIn, type Session } from "@/lib/blackbox/auth";
-import { ACTION_TYPES, AGENT_EMOJIS, AGENT_TINTS, TOOLS, buildContext, normalizeAgent, type AgentProfile, type AgentTint, type PolicyDecision } from "@/lib/blackbox/harness";
+import { ACTION_TYPES, AGENT_EMOJIS, AGENT_TINTS, BUILTIN_BOX, TOOLS, agentRuntimeState, buildContext, normalizeAgent, type AgentProfile, type AgentTint, type BoxDef, type PolicyDecision } from "@/lib/blackbox/harness";
+import { PROVIDER_DEFS, testProvider, type ProviderSettings } from "@/lib/blackbox/providers";
+import type { ProviderId } from "@/lib/blackbox/engine";
+import { exportAgentConfig, importAgentConfig } from "@/lib/blackbox/relay";
 import { PLUGINS, fmtDate, fmtTime, uid } from "@/lib/blackbox/engine";
 
 export const SPRING = { type: "spring" as const, stiffness: 500, damping: 40, mass: 0.9 };
@@ -36,6 +39,83 @@ export function SegPills({ id, options, value, onChange, accent = false }: {
       })}
     </div>
   );
+}
+
+/* ---------------- Custom dropdown (token-styled, animated, keyboard accessible) ---------------- */
+export interface DropdownOption { value: string; label: string; group?: string; dot?: string; hint?: string; }
+export function Dropdown({ value, onChange, options, ariaLabel, className = "", placeholder = "Select…" }: {
+  value: string; onChange: (v: string) => void; options: DropdownOption[];
+  ariaLabel?: string; className?: string; placeholder?: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const sel = options.find((o) => o.value === value);
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("mousedown", onDoc); document.removeEventListener("keydown", onKey); };
+  }, [open ]);
+  let lastGroup: string | undefined;
+  return (
+    <div ref={ref} className={`relative ${className}`}>
+      <button type="button" aria-haspopup="listbox" aria-expanded={open} aria-label={ariaLabel}
+        onClick={() => setOpen((v) => !v)}
+        onKeyDown={(e) => { if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") { if (!open) { e.preventDefault(); setOpen(true); } } }}
+        className="surface-3 sq-sm flex w-full items-center gap-2 px-2.5 py-2 text-left text-xs font-medium outline-none transition-colors hover:surface-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--bb-accent)]">
+        {sel?.dot && <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: sel.dot }} />}
+        <span className="min-w-0 flex-1 truncate">{sel ? sel.label : placeholder}</span>
+        <ChevronDown size={13} className="shrink-0 transition-transform duration-300" style={{ transform: open ? "rotate(180deg)" : "rotate(0deg)", color: "var(--bb-text-3)" }} />
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div role="listbox" aria-label={ariaLabel}
+            initial={{ opacity: 0, y: -4, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -4, scale: 0.98 }}
+            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+            className="bb-dropdown-pop surface-3 sq-md absolute left-0 top-full z-50 mt-1.5 max-h-64 min-w-full overflow-y-auto p-1.5" style={{ width: "max-content", maxWidth: 320 }}>
+            {options.map((o) => {
+              const head = o.group && o.group !== lastGroup ? o.group : null;
+              lastGroup = o.group;
+              const on = o.value === value;
+              return (
+                <React.Fragment key={o.value}>
+                  {head && <div className="px-2 pb-1 pt-2 text-[10px] font-bold uppercase tracking-wider" style={{ color: "var(--bb-text-3)" }}>{head}</div>}
+                  <button type="button" role="option" aria-selected={on}
+                    onClick={() => { onChange(o.value); setOpen(false); }}
+                    className={`sq-sm flex w-full items-center gap-2 px-2.5 py-1.5 text-left text-xs font-medium outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--bb-accent)] ${on ? "surface-4" : "hover:surface-4"}`}>
+                    {o.dot && <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: o.dot }} />}
+                    <span className="min-w-0 flex-1 truncate">{o.label}</span>
+                    {o.hint && <span className="shrink-0 text-[10px]" style={{ color: "var(--bb-text-3)" }}>{o.hint}</span>}
+                    {on && <Check size={12} className="shrink-0" style={{ color: "var(--bb-accent)" }} />}
+                  </button>
+                </React.Fragment>
+              );
+            })}
+            {options.length === 0 && <div className="px-2.5 py-2 text-xs" style={{ color: "var(--bb-text-3)" }}>No options</div>}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+export function providerSettingsFor(state: any, id: string): ProviderSettings {
+  const def = PROVIDER_DEFS.find((d) => d.id === id);
+  const saved = state?.settings?.providers?.[id];
+  if (saved) return { baseUrl: saved.baseUrl ?? def?.baseUrl ?? "", apiKey: saved.apiKey ?? "", models: saved.models ?? [], status: saved.status ?? "Not tested" };
+  // legacy fallback (pre-v5 saves)
+  if (id === "ollama") return { baseUrl: state?.settings?.ollamaUrl || def?.baseUrl || "", apiKey: "", models: state?.settings?.ollamaModels || [], status: state?.settings?.ollamaStatus || "Not tested" };
+  if (id === "openai") return { baseUrl: state?.settings?.openaiUrl || def?.baseUrl || "", apiKey: state?.settings?.openaiKey || "", models: state?.settings?.openaiModels || [], status: state?.settings?.openaiStatus || "Not tested" };
+  return { baseUrl: def?.baseUrl || "", apiKey: "", models: def?.models || [], status: "Not tested" };
+}
+export function statusDot(status?: string): string {
+  if (!status) return "#6d7280";
+  if (/^connected|ok/i.test(status)) return "#34d399";
+  if (/testing/i.test(status)) return "#fbbf24";
+  if (/unreachable|fail|error/i.test(status)) return "#f87171";
+  return "#6d7280";
 }
 
 /* ---------------- Voice orb (presence, driven by real state) ---------------- */
@@ -177,8 +257,12 @@ export function NudgesPanel({ nudges, onAccept, onDismiss }: any) {
 /* ---------------- Agent editor (shared: Agents create form + Harness inspector) ---------------- */
 export function agentModelsFor(state: any, p: string): string[] {
   if (p === "demo") return ["blackbox-demo-1"];
-  if (p === "ollama") return state.settings.ollamaModels?.length ? state.settings.ollamaModels : ["llama3.1", "qwen2.5", "mistral"];
-  return state.settings.openaiModels?.length ? state.settings.openaiModels : ["gpt-4o-mini", "gpt-4o"];
+  const ps = providerSettingsFor(state, p);
+  if (ps.models?.length) return ps.models;
+  const def = PROVIDER_DEFS.find((d) => d.id === p);
+  if (def?.models?.length) return def.models;
+  if (p === "ollama") return ["llama3.1", "qwen2.5", "mistral"];
+  return ["gpt-4o-mini", "gpt-4o"];
 }
 export const selectCls = "surface-3 sq-sm px-2.5 py-2 text-xs font-medium outline-none";
 export function FieldLabel({ children }: { children: React.ReactNode }) {
@@ -214,31 +298,36 @@ export function AgentEditor({ agent, state, onPatch, onDelete }: {
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <input aria-label="Agent name" value={agent.name} onChange={(e) => patch((a) => ({ ...a, name: e.target.value }))} placeholder="Name — e.g. Scout" className={inputCls2} />
           <input aria-label="Agent role" value={agent.role} onChange={(e) => patch((a) => ({ ...a, role: e.target.value }))} placeholder="Role — what it does" className={inputCls2} />
-          <select aria-label="Agent icon" value={agent.emoji} onChange={(e) => patch((a) => ({ ...a, emoji: e.target.value }))} className={selectCls}>{AGENT_EMOJIS.map((e) => <option key={e} value={e}>{e} icon</option>)}</select>
-          <select aria-label="Agent colour tint" value={agent.tint || "violet"} onChange={(e) => patch((a) => ({ ...a, tint: e.target.value as AgentTint }))} className={selectCls}>{(Object.keys(AGENT_TINTS) as AgentTint[]).map((t) => <option key={t} value={t}>{AGENT_TINTS[t].label} tint</option>)}</select>
+          <Dropdown ariaLabel="Agent icon" value={agent.emoji} onChange={(v) => patch((a) => ({ ...a, emoji: v }))} options={AGENT_EMOJIS.map((e) => ({ value: e, label: `${e} icon` }))} />
+          <Dropdown ariaLabel="Agent colour tint" value={agent.tint || "violet"} onChange={(v) => patch((a) => ({ ...a, tint: v as AgentTint }))} options={(Object.keys(AGENT_TINTS) as AgentTint[]).map((t) => ({ value: t, label: `${AGENT_TINTS[t].label} tint`, dot: AGENT_TINTS[t].fg }))} />
         </div>
       </div>
 
       <div>
         <FieldLabel>Model — provider, model, effort, temperature</FieldLabel>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <select aria-label="Provider" value={agent.provider} onChange={(e) => { const p = e.target.value as AgentProfile["provider"]; patch((a) => ({ ...a, provider: p, model: agentModelsFor(state, p)[0] })); }} className={selectCls}>
-            <optgroup label="Demo (offline) — always available"><option value="demo">Demo (offline)</option></optgroup>
-            <optgroup label={`Ollama (local) — ${state.settings.ollamaStatus}`}><option value="ollama">Ollama (local)</option></optgroup>
-            <optgroup label={`OpenAI-compatible — ${state.settings.openaiStatus}`}><option value="openai">OpenAI-compatible</option></optgroup>
-          </select>
-          <select aria-label="Model" value={models.includes(agent.model) ? agent.model : "__custom"} onChange={(e) => { if (e.target.value !== "__custom") patch((a) => ({ ...a, model: e.target.value })); }} className={selectCls}>
-            {models.map((m) => <option key={m} value={m}>{m}</option>)}
-            {!models.includes(agent.model) && <option value="__custom">{agent.model} (custom)</option>}
-          </select>
+          <Dropdown ariaLabel="Provider" value={agent.provider} onChange={(v) => { const pid = v as AgentProfile["provider"]; patch((a) => ({ ...a, provider: pid, model: agentModelsFor(state, pid)[0] })); }}
+            options={PROVIDER_DEFS.map((d) => ({ value: d.id, label: d.name, group: d.id === "demo" ? "Demo (offline) — always available" : `${d.name} — ${providerSettingsFor(state, d.id).status}`, dot: statusDot(providerSettingsFor(state, d.id).status) }))} />
+          <Dropdown ariaLabel="Model" value={models.includes(agent.model) ? agent.model : "__custom"} onChange={(v) => { if (v !== "__custom") patch((a) => ({ ...a, model: v })); }}
+            options={[...models.map((m) => ({ value: m, label: m })), ...(models.includes(agent.model) ? [] : [{ value: "__custom", label: `${agent.model} (custom)` }])]} />
           <input aria-label="Custom model name" value={agent.model} onChange={(e) => patch((a) => ({ ...a, model: e.target.value }))} placeholder="Model name" className={inputCls2} />
-          <select aria-label="Effort" value={agent.effort || "medium"} onChange={(e) => patch((a) => ({ ...a, effort: e.target.value as AgentProfile["effort"] }))} className={selectCls}><option value="low">Effort: Low</option><option value="medium">Effort: Medium</option><option value="high">Effort: High</option></select>
+          <Dropdown ariaLabel="Effort" value={agent.effort || "medium"} onChange={(v) => patch((a) => ({ ...a, effort: v as AgentProfile["effort"] }))} options={[{ value: "low", label: "Effort: Low" }, { value: "medium", label: "Effort: Medium" }, { value: "high", label: "Effort: High" }]} />
         </div>
         <div className="mt-2 flex flex-wrap items-center gap-3">
           <span className="text-xs font-semibold">Temperature <span className="tabular-nums">{(agent.temperature ?? 0.7).toFixed(1)}</span></span>
           <input aria-label="Temperature" type="range" min={0} max={1} step={0.1} value={agent.temperature ?? 0.7} onChange={(e) => patch((a) => ({ ...a, temperature: Number(e.target.value) }))} className="w-44 accent-[var(--bb-accent)]" />
           <span className="text-[11px]" style={{ color: "var(--bb-text-3)" }}>Sent to real providers (Ollama options / OpenAI temperature). Demo ignores it — honestly.</span>
         </div>
+      </div>
+
+      <div>
+        <FieldLabel>Box — where this agent runs (Nod-style)</FieldLabel>
+        <div className="flex flex-wrap items-center gap-3">
+          <Dropdown ariaLabel="Box for this agent" className="min-w-[220px]" value={agent.boxId || "this-browser"} onChange={(v) => patch((a) => ({ ...a, boxId: v }))}
+            options={((state.boxes && state.boxes.length ? state.boxes : [BUILTIN_BOX]) as BoxDef[]).map((b) => ({ value: b.id, label: b.name, hint: b.kind, dot: b.kind === "browser" ? "#34d399" : "#38bdf8" }))} />
+          <label className="surface-3 sq-md flex cursor-pointer items-center gap-2.5 px-3.5 py-2.5 text-[13px] font-medium"><input type="checkbox" checked={!!agent.paused} onChange={(e) => patch((a) => ({ ...a, paused: e.target.checked }))} className="accent-[var(--bb-accent)]" /> Paused — the harness refuses new runs for this agent</label>
+        </div>
+        <div className="mt-1 text-[11px]" style={{ color: "var(--bb-text-3)" }}>Endpoint boxes lend their URL to Ollama / custom providers for this agent&apos;s runs, and every run trace names the box it ran on.</div>
       </div>
 
       <div>
@@ -281,9 +370,8 @@ export function AgentEditor({ agent, state, onPatch, onDelete }: {
         <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">{ACTION_TYPES.map((a) => (
           <div key={a.id} className="surface-3 sq-md flex items-center gap-2 px-3.5 py-2">
             <span className="flex-1 text-[13px] font-medium">{a.label}</span>
-            <select aria-label={`Policy override for ${a.label}`} value={agent.policyOverrides?.[a.id] || "inherit"} onChange={(e) => patch((x) => ({ ...x, policyOverrides: { ...(x.policyOverrides || {}), [a.id]: e.target.value === "inherit" ? undefined : e.target.value } }))} className={selectCls}>
-              <option value="inherit">Inherit global</option><option value="allow">Allow</option><option value="ask">Ask me</option><option value="block">Block</option>
-            </select>
+            <Dropdown ariaLabel={`Policy override for ${a.label}`} value={agent.policyOverrides?.[a.id] || "inherit"} onChange={(v) => patch((x) => ({ ...x, policyOverrides: { ...(x.policyOverrides || {}), [a.id]: v === "inherit" ? undefined : v } }))}
+              options={[{ value: "inherit", label: "Inherit global" }, { value: "allow", label: "Allow" }, { value: "ask", label: "Ask me" }, { value: "block", label: "Block" }]} />
           </div>
         ))}</div>
       </div>
@@ -296,7 +384,7 @@ export function AgentsView({ state, setState, orchestrate, goThread, showToast, 
   const [goal, setGoal] = useState("");
   const [editId, setEditId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const [draft, setDraft] = useState<AgentProfile>(() => normalizeAgent({ id: "draft", name: "", role: "", emoji: "⚡", provider: "demo", model: "blackbox-demo-1", mode: "ask", tools: ["save-memory", "create-note"], prompt: "", custom: true } as AgentProfile));
+  const [draft, setDraft] = useState<AgentProfile>(() => normalizeAgent({ id: "draft", name: "", role: "", emoji: "⚡", provider: "demo", model: "blackbox-demo-1", mode: "ask", tools: ["save-memory", "create-note"], prompt: "", custom: true, boxId: "this-browser" } as AgentProfile));
   const agents = state.agents || [];
   const patch = (id: string, fn: (a: any) => any) => setState((s: any) => ({ ...s, agents: s.agents.map((a: any) => a.id === id ? fn(a) : a) }));
   const createAgent = () => {
@@ -305,7 +393,7 @@ export function AgentsView({ state, setState, orchestrate, goThread, showToast, 
     setState((s: any) => ({ ...s, agents: [...s.agents, a] }));
     setCreating(false);
     showToast?.(`Agent created: ${a.name} — brief it, or inspect its setup in Harness`);
-    setDraft(normalizeAgent({ id: "draft", name: "", role: "", emoji: "⚡", provider: "demo", model: "blackbox-demo-1", mode: "ask", tools: ["save-memory", "create-note"], prompt: "", custom: true } as AgentProfile));
+    setDraft(normalizeAgent({ id: "draft", name: "", role: "", emoji: "⚡", provider: "demo", model: "blackbox-demo-1", mode: "ask", tools: ["save-memory", "create-note"], prompt: "", custom: true, boxId: "this-browser" } as AgentProfile));
   };
   return (
     <div className="mx-auto max-w-4xl px-6 py-6">
@@ -353,7 +441,7 @@ export function AgentsView({ state, setState, orchestrate, goThread, showToast, 
               <div className="mt-3 space-y-2">
                 <textarea value={a.prompt} onChange={(e) => patch(a.id, (x: any) => ({ ...x, prompt: e.target.value }))} rows={4} className={inputCls2} />
                 <div className="flex gap-2">
-                  <select value={a.mode} onChange={(e) => patch(a.id, (x: any) => ({ ...x, mode: e.target.value }))} className="surface-2 sq-sm px-2 py-1.5 text-xs"><option value="plan">Plan</option><option value="ask">Ask</option><option value="auto">Auto</option></select>
+                  <Dropdown ariaLabel="Permission mode" value={a.mode} onChange={(v) => patch(a.id, (x: any) => ({ ...x, mode: v }))} options={[{ value: "plan", label: "Plan" }, { value: "ask", label: "Ask" }, { value: "auto", label: "Auto" }]} className="w-28" />
                   <button onClick={() => setEditId(null)} className="surface-3 sq-sm px-3 py-1.5 text-xs font-bold">Done — saved</button>
                 </div>
               </div>
@@ -367,6 +455,46 @@ export function AgentsView({ state, setState, orchestrate, goThread, showToast, 
           </div>
           );
         })}
+      </div>
+      <RelayPanel state={state} setState={setState} showToast={showToast} />
+    </div>
+  );
+}
+
+/* ---------------- Relay-ready panel (groundwork only — no Relay API exists yet) ---------------- */
+export function RelayPanel({ state, setState, showToast }: any) {
+  const [importText, setImportText] = useState("");
+  const agents: AgentProfile[] = state.agents || [];
+  const boxes: BoxDef[] = (state.boxes && state.boxes.length ? state.boxes : [BUILTIN_BOX]);
+  const doImport = (json: string) => {
+    const a = importAgentConfig(json);
+    if (!a) { showToast?.("That is not a valid BlackBox agent config"); return; }
+    const exists = agents.some((x) => x.id === a.id);
+    const na = normalizeAgent({ ...a, id: exists ? uid() : a.id, boxId: a.boxId || "this-browser" });
+    setState((s: any) => ({ ...s, agents: [...s.agents, na] }));
+    setImportText("");
+    showToast?.(`Imported agent: ${na.name}`);
+  };
+  return (
+    <div className={`${card2} mt-4`}>
+      <Meta>Relay-ready — export / import agent configs</Meta>
+      <p className="mb-3 text-[13px] leading-relaxed" style={{ color: "var(--bb-text-2)" }}>Groundwork only, honestly: there is <b>no Relay API yet</b>, so nothing here connects to Relay. What works today is portable agent config — export an agent as JSON, share the file, import it on another BlackBox. The live Relay connection comes later.</p>
+      <div className="space-y-2">
+        {agents.map((a) => (
+          <div key={a.id} className="surface-3 sq-md flex flex-wrap items-center gap-2 px-3.5 py-2.5">
+            <span className="min-w-[140px] flex-1 text-[13px] font-semibold">{a.emoji} {a.name}{a.paused ? " · paused" : ""}</span>
+            <button onClick={() => { const json = exportAgentConfig(a, boxes.find((b) => b.id === (a.boxId || "this-browser"))); const blob = new Blob([json], { type: "application/json" }); const el = document.createElement("a"); el.href = URL.createObjectURL(blob); el.download = `${a.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "agent"}.agent.json`; el.click(); showToast?.(`Exported ${a.name}`); }} className="surface-4 sq-sm flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold"><Download size={12} /> Export JSON</button>
+            <button onClick={() => { navigator.clipboard?.writeText(exportAgentConfig(a, boxes.find((b) => b.id === (a.boxId || "this-browser")))); showToast?.(`Copied ${a.name} config to clipboard`); }} className="surface-4 sq-sm flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"><Copy size={12} /> Copy</button>
+          </div>
+        ))}
+      </div>
+      <div className="mt-3">
+        <FieldLabel>Import an agent config</FieldLabel>
+        <textarea value={importText} onChange={(e) => setImportText(e.target.value)} rows={3} placeholder='Paste an exported agent JSON here…' className={inputCls2} />
+        <div className="mt-2 flex flex-wrap gap-2">
+          <button disabled={!importText.trim()} onClick={() => doImport(importText)} className="surface-3 sq-sm flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold disabled:opacity-40"><Upload size={12} /> Import from text</button>
+          <label className="surface-3 sq-sm flex cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-semibold">Import from file<input type="file" accept="application/json,.json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) f.text().then(doImport); e.target.value = ""; }} /></label>
+        </div>
       </div>
     </div>
   );
@@ -473,11 +601,38 @@ export function HarnessView({ state, setState, cancelRun, retryRun, replayRun, s
         </div>
       </div>
 
+      <Meta>Runtimes — every agent, its box, its state, pause it here</Meta>
+      <div className={`${card2} mb-6`}>
+        <div className="space-y-2">
+          {agents.map((a) => {
+            const rt = agentRuntimeState(a, runs);
+            const box = ((state.boxes && state.boxes.length ? state.boxes : [BUILTIN_BOX]) as BoxDef[]).find((b) => b.id === (a.boxId || "this-browser"));
+            const live = runs.filter((r: any) => r.agentId === a.id && (r.status === "running" || r.status === "queued"));
+            return (
+              <div key={a.id} className="surface-3 sq-md flex flex-wrap items-center gap-3 px-4 py-3">
+                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: a.paused ? "#fbbf24" : rt.status === "running" ? "#34d399" : "#6d7280" }} />
+                <div className="min-w-[180px] flex-1">
+                  <div className="text-[13px] font-semibold">{a.emoji} {a.name}{a.paused && <span className="surface-4 ml-2 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-300">Paused</span>}</div>
+                  <div className="text-[11px]" style={{ color: "var(--bb-text-3)" }}>{box?.name || "This browser"} · {a.provider}/{a.model} · {rt.totalRuns} runs · ~{rt.tokensUsed} tok</div>
+                </div>
+                <span className="text-xs capitalize" style={{ color: "var(--bb-text-2)" }}>{a.paused ? "paused" : rt.status}</span>
+                {live.map((r: any) => (
+                  <button key={r.id} onClick={() => cancelRun(r)} className="surface-4 sq-sm px-3 py-1.5 text-xs font-semibold text-red-300">Cancel run {r.id.slice(0, 6)}</button>
+                ))}
+                {rt.activeRuns > 0 && <span className="text-[11px] tabular-nums" style={{ color: "var(--bb-text-3)" }}>{rt.activeRuns} active</span>}
+                <button onClick={() => patchAgent(a.id, (x) => ({ ...x, paused: !x.paused }))} className="surface-4 sq-sm flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold">{a.paused ? <><Play size={12} /> Resume</> : <><Pause size={12} /> Pause</>}</button>
+              </div>
+            );
+          })}
+          {agents.length === 0 && <div className="text-sm" style={{ color: "var(--bb-text-2)" }}>No agents yet.</div>}
+        </div>
+      </div>
+
       <Meta>Run controls</Meta>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className={`${card2} flex items-center gap-3`} style={{ padding: "12px 16px" }}>
           <span className="text-xs font-semibold">Parallel runs</span>
-          <select aria-label="Parallel runs (concurrency)" value={String(state.concurrency || 3)} onChange={(e) => setState((s: any) => ({ ...s, concurrency: Number(e.target.value) }))} className={selectCls}>{[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n} at a time</option>)}</select>
+          <Dropdown ariaLabel="Parallel runs (concurrency)" className="w-32" value={String(state.concurrency || 3)} onChange={(v) => setState((s: any) => ({ ...s, concurrency: Number(v) }))} options={[1, 2, 3, 4].map((n) => ({ value: String(n), label: `${n} at a time` }))} />
         </div>
         <div className={`${card2} flex items-center gap-3`} style={{ padding: "12px 16px" }}>
           <span className="text-xs font-semibold">Token budget / thread</span>
@@ -491,8 +646,8 @@ export function HarnessView({ state, setState, cancelRun, retryRun, replayRun, s
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
         <div className={`${card2} lg:col-span-2`}>
           <div className="mb-3 flex flex-wrap gap-2">
-            <select aria-label="Filter runs by status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={selectCls}><option value="all">All statuses</option>{["queued", "running", "waiting-approval", "done", "failed", "cancelled"].map((s) => <option key={s} value={s}>{s}</option>)}</select>
-            <select aria-label="Filter runs by agent" value={agentFilter} onChange={(e) => setAgentFilter(e.target.value)} className={selectCls}><option value="all">All agents</option>{agents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
+            <Dropdown ariaLabel="Filter runs by status" className="w-40" value={statusFilter} onChange={setStatusFilter} options={[{ value: "all", label: "All statuses" }, ...["queued", "running", "waiting-approval", "done", "failed", "cancelled"].map((x) => ({ value: x, label: x }))]} />
+            <Dropdown ariaLabel="Filter runs by agent" className="w-40" value={agentFilter} onChange={setAgentFilter} options={[{ value: "all", label: "All agents" }, ...agents.map((a) => ({ value: a.id, label: a.name }))]} />
           </div>
           {filteredRuns.length === 0 && <div className="text-sm" style={{ color: "var(--bb-text-2)" }}>No runs match. Send a message, run a schedule, or brief an agent — every execution lands here with a full trace.</div>}
           <div className="space-y-2">{filteredRuns.slice(0, 30).map((r: any) => (
@@ -535,37 +690,201 @@ export function HarnessView({ state, setState, cancelRun, retryRun, replayRun, s
   );
 }
 
+/* ---------------- Providers (Vault + Settings share this) ---------------- */
+export function patchProviderSettings(setState: any, id: string, fn: (ps: ProviderSettings) => ProviderSettings) {
+  setState((s: any) => {
+    const cur = providerSettingsFor(s, id);
+    const next = fn(cur);
+    const providers = { ...(s.settings.providers || {}), [id]: next };
+    const legacy: any = {};
+    if (id === "ollama") { legacy.ollamaUrl = next.baseUrl; legacy.ollamaModels = next.models; legacy.ollamaStatus = next.status; }
+    if (id === "openai") { legacy.openaiUrl = next.baseUrl; legacy.openaiKey = next.apiKey; legacy.openaiModels = next.models; legacy.openaiStatus = next.status; }
+    return { ...s, settings: { ...s.settings, ...legacy, providers }, testedProvider: s.testedProvider || /connected/i.test(next.status) };
+  });
+}
+
+export function ProvidersPanel({ state, setState, showToast }: any) {
+  const [testing, setTesting] = useState<string | null>(null);
+  const [results, setResults] = useState<Record<string, string>>({});
+  const test = async (id: string) => {
+    const ps = providerSettingsFor(state, id);
+    setTesting(id);
+    patchProviderSettings(setState, id, (x) => ({ ...x, status: "Testing…" }));
+    try {
+      const r = await testProvider(id as ProviderId, ps);
+      patchProviderSettings(setState, id, (x) => ({ ...x, status: r.message, models: r.models?.length ? r.models : x.models }));
+      setResults((m) => ({ ...m, [id]: r.message }));
+      showToast?.(r.ok ? `${id}: ${r.message}` : `${id}: ${r.message}`);
+    } catch (e) {
+      const msg = `Unreachable: ${(e as Error).message}`;
+      patchProviderSettings(setState, id, (x) => ({ ...x, status: msg }));
+      setResults((m) => ({ ...m, [id]: msg }));
+    } finally { setTesting(null); }
+  };
+  return (
+    <div className="space-y-4">
+      <p className="flex items-start gap-2 text-[13px] leading-relaxed" style={{ color: "var(--bb-text-2)" }}><KeyRound size={15} className="mt-0.5 shrink-0" />Keys are stored only in this browser and are sent only to that provider&apos;s own endpoint — never to BlackBox, never into a prompt or trace.</p>
+      {PROVIDER_DEFS.map((d) => {
+        const ps = providerSettingsFor(state, d.id);
+        const editableUrl = d.id === "custom" || d.id === "ollama";
+        return (
+          <div key={d.id} id={`provider-card-${d.id}`} className={card2}>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: statusDot(results[d.id] || ps.status) }} />
+              <span className="text-[15px] font-semibold">{d.name}</span>
+              <span className="surface-3 rounded-full px-2.5 py-0.5 text-[11px] capitalize" style={{ color: "var(--bb-text-2)" }}>{d.kind}</span>
+              <span className="ml-auto text-xs" style={{ color: "var(--bb-text-2)" }}>{results[d.id] || ps.status}</span>
+            </div>
+            <p className="mt-1.5 text-[13px] leading-relaxed" style={{ color: "var(--bb-text-2)" }}>{d.note}</p>
+            {d.id !== "demo" && (
+              <div className="mt-3 space-y-2">
+                {editableUrl ? (
+                  <input aria-label={`${d.name} base URL`} value={ps.baseUrl} onChange={(e) => patchProviderSettings(setState, d.id, (x) => ({ ...x, baseUrl: e.target.value }))} placeholder={d.baseUrl} className={inputCls2} />
+                ) : (
+                  <div className="surface-3 sq-sm px-3.5 py-2.5 text-xs" style={{ color: "var(--bb-text-2)" }}>{ps.baseUrl || d.baseUrl}</div>
+                )}
+                {d.keyLabel && (
+                  <input id={`provider-key-${d.id}`} aria-label={`${d.name} ${d.keyLabel}`} type="password" value={ps.apiKey} onChange={(e) => patchProviderSettings(setState, d.id, (x) => ({ ...x, apiKey: e.target.value }))} placeholder={d.keyLabel} className={inputCls2} />
+                )}
+              </div>
+            )}
+            {ps.models?.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5">{ps.models.slice(0, 24).map((m: string) => <span key={m} className="surface-3 rounded-full px-2.5 py-1 text-[11px]">{m}</span>)}</div>}
+            {d.id !== "demo" && (
+              <button disabled={testing === d.id} onClick={() => test(d.id)} className="surface-3 sq-sm mt-3 flex items-center gap-2 px-3.5 py-2 text-xs font-bold disabled:opacity-50">
+                {testing === d.id ? <Loader2 size={13} className="animate-spin" /> : <Zap size={13} />} Test connection
+              </button>
+            )}
+            {d.id === "demo" && <div className="mt-3 text-xs" style={{ color: "var(--bb-text-3)" }}>Always available — no key, no server, $0.</div>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ---------------- Subscription cards (honest: no fake OAuth) ---------------- */
+const SUBSCRIPTIONS: { name: string; plans: string; providerId: string; cli: string }[] = [
+  { name: "ChatGPT", plans: "Plus / Pro", providerId: "openai", cli: "the OpenAI agent / Codex CLI" },
+  { name: "Claude", plans: "Pro / Max", providerId: "anthropic", cli: "Claude Code" },
+  { name: "Grok", plans: "SuperGrok / X Premium", providerId: "xai", cli: "the xAI agent / CLI" },
+];
+export function SubscriptionCards({ state, setState, showToast }: any) {
+  const [name, setName] = useState(""); const [url, setUrl] = useState("");
+  const focusProvider = (id: string) => {
+    document.getElementById(`provider-card-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    setTimeout(() => document.getElementById(`provider-key-${id}`)?.focus(), 350);
+  };
+  const addEndpoint = () => {
+    if (!url.trim()) { showToast?.("Paste the local endpoint URL first"); return; }
+    const u = url.trim().replace(/\/$/, "");
+    const box: BoxDef = { id: uid(), name: name.trim() || u.replace(/^https?:\/\//, ""), kind: "endpoint", url: u, note: "Added from a subscription card — a signed-in local agent/CLI endpoint.", capabilities: ["chat"] };
+    setState((s: any) => ({ ...s, boxes: [...(s.boxes || [BUILTIN_BOX]), box] }));
+    patchProviderSettings(setState, "custom", (x) => ({ ...x, baseUrl: u }));
+    setName(""); setUrl("");
+    showToast?.(`Box added: ${box.name} — custom provider now points at it`);
+  };
+  return (
+    <div className="space-y-4">
+      {SUBSCRIPTIONS.map((sub) => (
+        <div key={sub.name} className={card2}>
+          <div className="text-[15px] font-semibold">{sub.name} <span style={{ color: "var(--bb-text-2)" }}>· {sub.plans}</span></div>
+          <p className="mt-1.5 text-[13px] leading-relaxed" style={{ color: "var(--bb-text-2)" }}>
+            Honest limit: a consumer subscription can&apos;t be consumed by a web app directly — there is no sign-in button here because none would work. What <b>does</b> work:
+          </p>
+          <div className="mt-2 space-y-1.5 text-[13px] leading-relaxed" style={{ color: "var(--bb-text-2)" }}>
+            <div>(a) Use an API key for the same provider — same models, billed separately from your subscription.</div>
+            <div>(b) Run {sub.cli} signed in on your machine and add its local endpoint below as a Box — BlackBox then runs agents on that box.</div>
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button onClick={() => focusProvider(sub.providerId)} className="surface-3 sq-sm px-3.5 py-2 text-xs font-bold">Use an API key instead</button>
+            <button onClick={() => document.getElementById("boxes-panel")?.scrollIntoView({ behavior: "smooth", block: "start" })} className="surface-3 sq-sm px-3.5 py-2 text-xs font-semibold">Add its local endpoint as a Box</button>
+          </div>
+        </div>
+      ))}
+      <div className={card2}>
+        <Meta>Add local endpoint — signed-in agent/CLI on your machine</Meta>
+        <div className="flex flex-wrap gap-2">
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name — e.g. Claude Code box" className={`${inputCls2} min-w-[160px] flex-1`} />
+          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="URL — e.g. http://localhost:8080/v1" className={`${inputCls2} min-w-[220px] flex-1`} onKeyDown={(e) => e.key === "Enter" && addEndpoint()} />
+          <button onClick={addEndpoint} className="bb-accent-bg sq-md flex items-center gap-1.5 px-4 py-2.5 text-sm font-bold"><Plus size={14} /> Add endpoint</button>
+        </div>
+        <p className="mt-2 text-xs" style={{ color: "var(--bb-text-3)" }}>Creates a Box and points the Custom provider at the same URL. The endpoint itself must be running and signed in on your machine — BlackBox cannot sign in for you.</p>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- Boxes ---------------- */
+export function BoxesPanel({ state, setState, showToast }: any) {
+  const boxes: BoxDef[] = (state.boxes && state.boxes.length ? state.boxes : [BUILTIN_BOX]);
+  const [name, setName] = useState(""); const [url, setUrl] = useState("");
+  const [results, setResults] = useState<Record<string, string>>({});
+  const [testing, setTesting] = useState<string | null>(null);
+  const add = () => {
+    if (!url.trim()) { showToast?.("Give the box an endpoint URL"); return; }
+    const u = url.trim().replace(/\/$/, "");
+    const box: BoxDef = { id: uid(), name: name.trim() || u.replace(/^https?:\/\//, ""), kind: "endpoint", url: u, note: "Custom endpoint box.", capabilities: ["chat"] };
+    setState((s: any) => ({ ...s, boxes: [...(s.boxes || [BUILTIN_BOX]), box] }));
+    setName(""); setUrl("");
+    showToast?.(`Box added: ${box.name}`);
+  };
+  const test = async (b: BoxDef) => {
+    if (b.kind === "browser" || !b.url) { setResults((m) => ({ ...m, [b.id]: "This browser — always available, nothing to test." })); return; }
+    setTesting(b.id);
+    try {
+      const looksOllama = /11434|ollama/i.test(b.url) || /ollama/i.test(b.name);
+      const res = await fetch(looksOllama ? `${b.url}/api/tags` : `${b.url}/`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      let extra = "";
+      if (looksOllama) { try { const j = await res.json(); extra = ` — ${(j.models || []).length} model(s)`; } catch { /* reachable is enough */ } }
+      setResults((m) => ({ ...m, [b.id]: `Reachable${extra} (${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })})` }));
+    } catch (e) { setResults((m) => ({ ...m, [b.id]: `Unreachable: ${(e as Error).message}` })); }
+    finally { setTesting(null); }
+  };
+  return (
+    <div id="boxes-panel" className={card2}>
+      <Meta>Boxes — pick where each agent runs</Meta>
+      <div className="space-y-2">
+        {boxes.map((b) => (
+          <div key={b.id} className="surface-3 sq-md flex flex-wrap items-center gap-3 px-4 py-3">
+            <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: results[b.id]?.startsWith("Unreachable") ? "#f87171" : results[b.id] ? "#34d399" : b.kind === "browser" ? "#34d399" : "#6d7280" }} />
+            <div className="min-w-[200px] flex-1">
+              <div className="text-[13px] font-semibold">{b.name} <span className="surface-4 ml-1 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">{b.kind}</span></div>
+              <div className="truncate text-[11px]" style={{ color: "var(--bb-text-3)" }}>{b.url || "Runs in this tab"} · {(b.capabilities || []).join(", ") || "chat"}{b.note ? ` · ${b.note}` : ""}</div>
+              {results[b.id] && <div className="mt-0.5 text-[11px]" style={{ color: "var(--bb-text-2)" }}>{results[b.id]}</div>}
+            </div>
+            <button disabled={testing === b.id} onClick={() => test(b)} className="surface-4 sq-sm flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold disabled:opacity-50">{testing === b.id ? <Loader2 size={12} className="animate-spin" /> : <Zap size={12} />} Test</button>
+            {b.id !== BUILTIN_BOX.id && <button onClick={() => setState((s: any) => ({ ...s, boxes: (s.boxes || []).filter((x: BoxDef) => x.id !== b.id) }))} className="surface-4 sq-sm px-3 py-1.5 text-xs font-semibold text-red-300">Delete</button>}
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Box name — e.g. Studio Ollama" className={`${inputCls2} min-w-[160px] flex-1`} />
+        <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Endpoint URL — e.g. http://localhost:11434" className={`${inputCls2} min-w-[220px] flex-1`} onKeyDown={(e) => e.key === "Enter" && add()} />
+        <button onClick={add} className="surface-3 sq-md flex items-center gap-1.5 px-4 py-2.5 text-sm font-bold"><Plus size={14} /> Add endpoint box</button>
+      </div>
+    </div>
+  );
+}
+
 /* ---------------- Vault & Connections ---------------- */
-export function VaultView({ state, setState, testOllama, testOpenAI }: any) {
-  const mask = (k: string) => (k ? `${"•".repeat(Math.min(14, k.length))}${k.slice(-3)}` : "Not set");
+export function VaultView({ state, setState, showToast }: any) {
   return (
     <div className="mx-auto max-w-3xl px-6 py-6">
       <h2 className="text-xl font-semibold">Vault & Connections</h2>
-      <p className="mb-5 mt-1 flex items-start gap-2 text-sm" style={{ color: "var(--bb-text-2)" }}><KeyRound size={15} className="mt-0.5 shrink-0" />The Nod Vault rule, enforced by design: credentials live in this browser&apos;s local storage, are shown masked, and are <b>never</b> placed in a prompt, trace, or context preview. The model never sees your keys — only your own endpoint receives them, when you connect it.</p>
-      <div className="space-y-4">
-        <div className={card2}>
-          <div className="flex items-center gap-2 text-[15px] font-semibold"><Cpu size={16} className="text-emerald-400" /> Ollama — local models</div>
-          <div className="mt-2 text-sm" style={{ color: "var(--bb-text-2)" }}>{state.settings.ollamaUrl} · {state.settings.ollamaStatus}</div>
-          <button onClick={testOllama} className="surface-3 sq-sm mt-3 px-3.5 py-2 text-xs font-bold">Test connection</button>
-          {state.settings.ollamaModels.length > 0 && <div className="mt-3 flex flex-wrap gap-1.5">{state.settings.ollamaModels.map((m: string) => <span key={m} className="surface-3 rounded-full px-2.5 py-1 text-[11px]">{m}</span>)}</div>}
+      <p className="mb-5 mt-1 flex items-start gap-2 text-sm" style={{ color: "var(--bb-text-2)" }}><KeyRound size={15} className="mt-0.5 shrink-0" />Credentials live in this browser&apos;s local storage, are shown masked in traces (never at all), and are never placed in a prompt, trace, or context preview. The model never sees your keys — only your own endpoint receives them, when you connect it.</p>
+      <Meta>Providers — connect a model</Meta>
+      <ProvidersPanel state={state} setState={setState} showToast={showToast} />
+      <div className="mt-6"><Meta>Subscriptions — what actually works</Meta></div>
+      <SubscriptionCards state={state} setState={setState} showToast={showToast} />
+      <div className="mt-6"><BoxesPanel state={state} setState={setState} showToast={showToast} /></div>
+      <div className={`${card2} mt-4`}>
+        <Meta>Budgets (Nod spending pattern, for tokens)</Meta>
+        <div className="flex flex-wrap gap-4 text-sm">
+          <label className="flex items-center gap-2">Per thread <input type="number" value={state.budgets?.perThread || 20000} onChange={(e) => setState((s: any) => ({ ...s, budgets: { ...s.budgets, perThread: Number(e.target.value) || 20000 } }))} className="surface-3 sq-sm w-28 px-2 py-1.5 text-xs" /></label>
+          <label className="flex items-center gap-2">Global <input type="number" value={state.budgets?.global || 200000} onChange={(e) => setState((s: any) => ({ ...s, budgets: { ...s.budgets, global: Number(e.target.value) || 200000 } }))} className="surface-3 sq-sm w-28 px-2 py-1.5 text-xs" /></label>
         </div>
-        <div className={card2}>
-          <div className="flex items-center gap-2 text-[15px] font-semibold"><Zap size={16} className="text-amber-300" /> OpenAI-compatible endpoint</div>
-          <div className="mt-2 space-y-2">
-            <input value={state.settings.openaiUrl} onChange={(e) => setState((s: any) => ({ ...s, settings: { ...s.settings, openaiUrl: e.target.value } }))} className={inputCls2} />
-            <input value={state.settings.openaiKey} onChange={(e) => setState((s: any) => ({ ...s, settings: { ...s.settings, openaiKey: e.target.value } }))} type="password" placeholder="API key" className={inputCls2} />
-          </div>
-          <div className="mt-2 text-xs" style={{ color: "var(--bb-text-3)" }}>Stored key: {mask(state.settings.openaiKey)} · Status: {state.settings.openaiStatus}</div>
-          <button onClick={testOpenAI} className="surface-3 sq-sm mt-3 px-3.5 py-2 text-xs font-bold">Test connection</button>
-        </div>
-        <div className={card2}>
-          <Meta>Budgets (Nod spending pattern, for tokens)</Meta>
-          <div className="flex flex-wrap gap-4 text-sm">
-            <label className="flex items-center gap-2">Per thread <input type="number" value={state.budgets?.perThread || 20000} onChange={(e) => setState((s: any) => ({ ...s, budgets: { ...s.budgets, perThread: Number(e.target.value) || 20000 } }))} className="surface-3 sq-sm w-28 px-2 py-1.5 text-xs" /></label>
-            <label className="flex items-center gap-2">Global <input type="number" value={state.budgets?.global || 200000} onChange={(e) => setState((s: any) => ({ ...s, budgets: { ...s.budgets, global: Number(e.target.value) || 200000 } }))} className="surface-3 sq-sm w-28 px-2 py-1.5 text-xs" /></label>
-          </div>
-          <p className="mt-2 text-xs" style={{ color: "var(--bb-text-3)" }}>The harness checks budgets before every model call and writes the decision into the run trace. At the limit: the run is blocked, traced, and you are told — never silently truncated.</p>
-        </div>
+        <p className="mt-2 text-xs" style={{ color: "var(--bb-text-3)" }}>The harness checks budgets before every model call and writes the decision into the run trace. At the limit: the run is blocked, traced, and you are told — never silently truncated.</p>
       </div>
     </div>
   );
@@ -573,7 +892,7 @@ export function VaultView({ state, setState, testOllama, testOpenAI }: any) {
 
 /* ---------------- Insights ---------------- */
 export function InsightsView({ state, usage }: any) {
-  const perProvider = ["demo", "ollama", "openai"].map((p) => ({ p, tok: usage.perThread.filter((t: any) => t.provider === p).reduce((a: number, t: any) => a + t.tok, 0) }));
+  const perProvider = Array.from(new Set(["demo", ...PROVIDER_DEFS.map((d) => d.id), ...usage.perThread.map((t: any) => t.provider)])).map((p) => ({ p, tok: usage.perThread.filter((t: any) => t.provider === p).reduce((a: number, t: any) => a + t.tok, 0) }));
   const maxP = Math.max(1, ...perProvider.map((x) => x.tok));
   const budgetPct = Math.min(100, Math.round((usage.total / Math.max(1, state.budgets?.global || 200000)) * 100));
   const runsByStatus = useMemo(() => { const m: Record<string, number> = {}; (state.runs || []).forEach((r: any) => { m[r.status] = (m[r.status] || 0) + 1; }); return m; }, [state.runs]);

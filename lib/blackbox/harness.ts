@@ -73,7 +73,9 @@ export interface ContextPreview {
   memoryTokens: number; totalTokens: number; text: string;
 }
 export function buildContext(thread: Thread, memories: MemoryItem[], opts: { includeMemory: boolean; includeHistory: boolean }, agent?: AgentProfile | null): ContextPreview {
-  const agentBlock = agent ? `\n\nAGENT SETUP — you are ${agent.name} (${agent.role}). Your system prompt, set by the user and applied by the harness, is:\n"""${agent.prompt}"""\nEnabled tools for this agent: ${agent.tools.join(", ") || "none"}. Token budget for this agent: ${agent.budget ?? 20000}. Memory access: ${agent.memoryAccess === false ? "OFF — no memories are injected for this agent" : "on"}.` : "";
+  // Note: if agent.paused is true we add nothing extra here — the page
+  // enforces the pause and never starts a run for a paused agent.
+  const agentBlock = agent ? `\n\nAGENT SETUP — you are ${agent.name} (${agent.role}). Your system prompt, set by the user and applied by the harness, is:\n"""${agent.prompt}"""\nEnabled tools for this agent: ${agent.tools.join(", ") || "none"}. Token budget for this agent: ${agent.budget ?? 20000}. Memory access: ${agent.memoryAccess === false ? "OFF — no memories are injected for this agent" : "on"}. Runs on box: ${agent.boxId ?? BUILTIN_BOX.id}.` : "";
   const system = `You are running inside BlackBox, the user's local-first agent control plane. Thread: "${thread.title}". Provider: ${thread.provider}, model: ${thread.model}, permission mode: ${thread.mode}. Policy is enforced outside this prompt by the BlackBox harness; you may propose actions but you cannot execute them yourself.${agentBlock}`;
   const mems = opts.includeMemory && agent?.memoryAccess !== false ? memories.map((m) => m.text) : [];
   const hist = opts.includeHistory ? thread.messages.filter((m) => m.role !== "system") : [];
@@ -104,10 +106,27 @@ export const AGENT_TINTS: Record<AgentTint, { bg: string; fg: string; label: str
 };
 export const AGENT_EMOJIS = ["◎", "⌘", "◐", "✦", "⚡", "🛠", "📚", "🎧", "🔎", "✍️", "🧭", "🛰"];
 
+/** A Box is where an agent runs (Nod-style). The built-in box is this
+ *  browser tab; endpoint boxes are user-described runtimes reached by URL.
+ *  BlackBox ships only the built-in box — endpoint boxes are configuration,
+ *  not a claim that a remote runtime is connected. */
+export interface BoxDef {
+  id: string; name: string; kind: "browser" | "endpoint"; url?: string;
+  note: string; capabilities: string[];
+}
+export const BUILTIN_BOX: BoxDef = {
+  id: "this-browser", name: "This browser", kind: "browser",
+  note: "Runs in this tab. Demo provider, Vault API keys, Web Speech.",
+  capabilities: ["demo", "vault-keys", "web-speech"],
+};
+
 export interface AgentProfile {
   id: string; name: string; role: string; emoji: string;
   provider: ProviderId; model: string; mode: "plan" | "ask" | "auto";
   tools: string[]; prompt: string;
+  // v5 — Boxes + runtime management (optional for backward compat)
+  boxId?: string;                  // id of the BoxDef this agent runs on
+  paused?: boolean;                // paused agents never start new runs (page enforces)
   // v4 — super-editable setup (all optional for backward compat with v2/v3 saves)
   tint?: AgentTint;
   budget?: number;                 // per-agent token budget (checked by the harness)
@@ -120,17 +139,34 @@ export interface AgentProfile {
   custom?: boolean;                // created by the user (vs bundled default)
 }
 
-/** Fill v4 defaults into any saved agent (v2/v3 saves lack the new fields). */
+/** Fill v4/v5 defaults into any saved agent (older saves lack the new fields). */
 export function normalizeAgent(a: AgentProfile): AgentProfile {
   const merged: AgentProfile = {
     tint: "violet", budget: 20000, effort: "medium", temperature: 0.7,
     plugins: [], memoryAccess: true, scheduleParticipation: true, policyOverrides: {},
+    boxId: BUILTIN_BOX.id, paused: false,
     ...a,
   };
   merged.policyOverrides = { ...(a.policyOverrides || {}) };
   merged.tools = a.tools || [];
   merged.plugins = a.plugins || [];
+  if (!merged.boxId) merged.boxId = BUILTIN_BOX.id;
+  if (merged.paused === undefined || merged.paused === null) merged.paused = false;
   return merged;
+}
+
+/** Runtime state for one agent, derived from its runs (trace-friendly:
+ *  the UI can show exactly these numbers on the agent's runtime card). */
+export function agentRuntimeState(agent: AgentProfile, runs: RunRecord[]): { status: "paused" | "running" | "idle"; activeRuns: number; totalRuns: number; tokensUsed: number } {
+  const mine = runs.filter((r) => r.agentId === agent.id);
+  const activeRuns = mine.filter((r) => r.status === "running" || r.status === "queued" || r.status === "waiting-approval").length;
+  const tokensUsed = mine.reduce((acc, r) => acc + (r.tokensEst || 0), 0);
+  return {
+    status: agent.paused ? "paused" : activeRuns > 0 ? "running" : "idle",
+    activeRuns,
+    totalRuns: mine.length,
+    tokensUsed,
+  };
 }
 
 /** The policy that actually governs an action for an agent: the agent's own

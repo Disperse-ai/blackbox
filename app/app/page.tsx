@@ -11,9 +11,10 @@ import Markdown from "@/components/app/markdown";
 import { motion, AnimatePresence } from "framer-motion";
 import { LogOut, LayoutDashboard, Bot, Inbox, Gauge, KeyRound, Monitor, Users, MoreHorizontal } from "lucide-react";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
-import { AuthScreen, SegPills, Orb, CommandCenter, NudgesPanel, AgentsView, ApprovalsView, HarnessView, VaultView, InsightsView, PolicyEditor, ContextPanel, HudOverlay, SPRING } from "@/components/app/v2";
+import { AuthScreen, SegPills, Orb, CommandCenter, NudgesPanel, AgentsView, ApprovalsView, HarnessView, VaultView, InsightsView, PolicyEditor, ContextPanel, HudOverlay, SPRING, Dropdown, ProvidersPanel, BoxesPanel, providerSettingsFor, statusDot } from "@/components/app/v2";
 import { loadSession, saveSession, initials, type Session } from "@/lib/blackbox/auth";
-import { DEFAULT_POLICY, DEFAULT_AGENTS, TOOLS, actionForProposal, buildContext, effectiveDecision, normalizeAgent, policyForAgent, splitGoal, traceEvent, type RunRecord, type PolicyTable, type AgentProfile } from "@/lib/blackbox/harness";
+import { BUILTIN_BOX, DEFAULT_POLICY, DEFAULT_AGENTS, TOOLS, actionForProposal, buildContext, effectiveDecision, normalizeAgent, policyForAgent, splitGoal, traceEvent, type BoxDef, type RunRecord, type PolicyTable, type AgentProfile } from "@/lib/blackbox/harness";
+import { PROVIDER_DEFS, defaultProviderSettings, streamChat, testProvider, type ProviderSettings } from "@/lib/blackbox/providers";
 import {
  ActionProposal, ActivityEvent, ChangeEntry, ChatMessage, MemoryItem, ModeId, NoteItem,
  PLUGINS, PROMPT_LIBRARY, PermissionMode, ProviderId, ScheduledTask, Thread,
@@ -22,21 +23,34 @@ import {
 } from "@/lib/blackbox/engine";
 
 const LS_KEY = "blackbox-v1-state-v1";
-type View = "command" | "chat" | "agents" | "approvals" | "automations" | "harness" | "vault" | "insights" | "memory" | "workspace" | "browser" | "plugins" | "schedules" | "settings" | "image" | "voice" | "music" | "library" | "summarizer" | "translator";
+type View = "command" | "chat" | "agents" | "approvals" | "automations" | "harness" | "vault" | "insights" | "memory" | "workspace" | "browser" | "plugins" | "schedules" | "settings" | "studios" | "image" | "voice" | "music" | "library" | "summarizer" | "translator";
 type InspectorTab = "activity" | "changes" | "browser" | "workspace" | "memory" | "usage";
 
-interface SettingsState { ollamaUrl: string; ollamaModels: string[]; ollamaStatus: string; openaiUrl: string; openaiKey: string; openaiModels: string[]; openaiStatus: string; }
+interface SettingsState { ollamaUrl: string; ollamaModels: string[]; ollamaStatus: string; openaiUrl: string; openaiKey: string; openaiModels: string[]; openaiStatus: string; providers: Record<string, ProviderSettings>; }
 interface AppState {
  threads: Thread[]; activeId: string | null; memories: MemoryItem[]; notes: NoteItem[];
  tasks: ScheduledTask[]; enabledPlugins: string[]; activity: ActivityEvent[]; changes: ChangeEntry[];
- settings: SettingsState; testedProvider: boolean;
+ settings: SettingsState; testedProvider: boolean; boxes: BoxDef[];
  runs: RunRecord[]; policy: PolicyTable; budgets: { perThread: number; global: number };
  agents: AgentProfile[]; concurrency: number; dismissedNudges: string[];
  appearance: { density: "comfortable" | "compact"; accent: string };
  contextOpts: { includeMemory: boolean; includeHistory: boolean };
 }
-const DEFAULT_SETTINGS: SettingsState = { ollamaUrl: "http://localhost:11434", ollamaModels: [], ollamaStatus: "Not tested", openaiUrl: "https://api.openai.com/v1", openaiKey: "", openaiModels: [], openaiStatus: "Not tested" };
-const EMPTY: AppState = { threads: [], activeId: null, memories: [], notes: [], tasks: [], enabledPlugins: ["prompt-library", "voice-studio"], activity: [], changes: [], settings: DEFAULT_SETTINGS, testedProvider: false, runs: [], policy: { ...DEFAULT_POLICY }, budgets: { perThread: 20000, global: 200000 }, agents: DEFAULT_AGENTS, concurrency: 3, dismissedNudges: [], appearance: { density: "comfortable", accent: "violet" }, contextOpts: { includeMemory: true, includeHistory: true } };
+const DEFAULT_SETTINGS: SettingsState = { ollamaUrl: "http://localhost:11434", ollamaModels: [], ollamaStatus: "Not tested", openaiUrl: "https://api.openai.com/v1", openaiKey: "", openaiModels: [], openaiStatus: "Not tested", providers: defaultProviderSettings() };
+/** v5 migration: fold any pre-v5 ollama/openai fields into settings.providers, keep the legacy fields synced for older views. */
+function migrateSettings(raw: any): SettingsState {
+ const providers: Record<string, ProviderSettings> = { ...defaultProviderSettings(), ...((raw && raw.providers) || {}) };
+ const base: SettingsState = { ...DEFAULT_SETTINGS, ...(raw || {}), providers };
+ if (raw && !raw.providers) {
+  if (raw.ollamaUrl || raw.ollamaModels || raw.ollamaStatus) providers.ollama = { baseUrl: raw.ollamaUrl || providers.ollama.baseUrl, apiKey: providers.ollama.apiKey || "", models: raw.ollamaModels || [], status: raw.ollamaStatus || "Not tested" };
+  if (raw.openaiUrl || raw.openaiKey || raw.openaiModels || raw.openaiStatus) providers.openai = { baseUrl: raw.openaiUrl || providers.openai.baseUrl, apiKey: raw.openaiKey || "", models: raw.openaiModels || [], status: raw.openaiStatus || "Not tested" };
+ }
+ const out: SettingsState = { ...base, providers };
+ if (providers.ollama) { out.ollamaUrl = providers.ollama.baseUrl; out.ollamaModels = providers.ollama.models || []; out.ollamaStatus = providers.ollama.status || "Not tested"; }
+ if (providers.openai) { out.openaiUrl = providers.openai.baseUrl; out.openaiKey = providers.openai.apiKey || ""; out.openaiModels = providers.openai.models || []; out.openaiStatus = providers.openai.status || "Not tested"; }
+ return out;
+}
+const EMPTY: AppState = { threads: [], activeId: null, memories: [], notes: [], tasks: [], enabledPlugins: ["prompt-library", "voice-studio"], activity: [], changes: [], settings: DEFAULT_SETTINGS, testedProvider: false, boxes: [BUILTIN_BOX], runs: [], policy: { ...DEFAULT_POLICY }, budgets: { perThread: 20000, global: 200000 }, agents: DEFAULT_AGENTS, concurrency: 3, dismissedNudges: [], appearance: { density: "comfortable", accent: "violet" }, contextOpts: { includeMemory: true, includeHistory: true } };
 
 const STATUS_META: Record<Thread["status"], { label: string; cls: string }> = {
  idle: { label: "Idle", cls: "bg-slate-500" },
@@ -46,12 +60,20 @@ const STATUS_META: Record<Thread["status"], { label: string; cls: string }> = {
  done: { label: "Done", cls: "bg-purple-400" },
  error: { label: "Error", cls: "bg-red-400" },
 };
-const PROVIDER_LABEL: Record<ProviderId, string> = { demo: "Demo (offline)", ollama: "Ollama (local)", openai: "OpenAI-compatible" };
+const PROVIDER_LABEL: Record<string, string> = Object.fromEntries(PROVIDER_DEFS.map((d) => [d.id, d.id === "demo" ? "Demo (offline)" : d.name]));
 
 function modelsFor(s: AppState, p: ProviderId): string[] {
  if (p === "demo") return ["blackbox-demo-1"];
+ const ps = s.settings.providers?.[p as string];
+ if (ps?.models?.length) return ps.models;
+ const def = PROVIDER_DEFS.find((d) => d.id === p);
+ if (def?.models?.length) return def.models;
  if (p === "ollama") return s.settings.ollamaModels.length ? s.settings.ollamaModels : ["llama3.1", "qwen2.5", "mistral"];
  return s.settings.openaiModels.length ? s.settings.openaiModels : ["gpt-4o-mini", "gpt-4o"];
+}
+function boxFor(s: AppState, agent: AgentProfile | null | undefined): BoxDef {
+ const boxes = s.boxes?.length ? s.boxes : [BUILTIN_BOX];
+ return boxes.find((b) => b.id === (agent?.boxId || "this-browser")) || BUILTIN_BOX;
 }
 
 export default function BlackBoxApp() {
@@ -69,6 +91,10 @@ export default function BlackBoxApp() {
  const [contextChips, setContextChips] = useState<string[]>([]);
  const [session, setSession] = useState<Session | null>(null);
  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+ const [openClusters, setOpenClusters] = useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem("blackbox-clusters") || "{}"); } catch { return {}; } });
+ useEffect(() => { try { localStorage.setItem("blackbox-clusters", JSON.stringify(openClusters)); } catch { /* private mode */ } }, [openClusters]);
+ const clusterOpen = (g: string) => openClusters[g] !== false;
+ const [studioTab, setStudioTab] = useState<"image" | "voice" | "music" | "summarizer" | "translator">("image");
  const [hudOpen, setHudOpen] = useState(false);
  const [settingsTab, setSettingsTab] = useState("providers");
  const [harnessAgentId, setHarnessAgentId] = useState<string | null>(null);
@@ -84,7 +110,7 @@ export default function BlackBoxApp() {
 
  // ---------- persistence ----------
  useEffect(() => {
- try { const raw = localStorage.getItem(LS_KEY); if (raw) { const parsed = JSON.parse(raw); setState({ ...EMPTY, ...parsed, settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) }, policy: { ...DEFAULT_POLICY, ...(parsed.policy || {}) }, budgets: { ...EMPTY.budgets, ...(parsed.budgets || {}) }, agents: parsed.agents?.length ? parsed.agents.map(normalizeAgent) : DEFAULT_AGENTS, appearance: { ...EMPTY.appearance, ...(parsed.appearance || {}) }, contextOpts: { ...EMPTY.contextOpts, ...(parsed.contextOpts || {}) } }); } } catch { /* fresh start */ }
+ try { const raw = localStorage.getItem(LS_KEY); if (raw) { const parsed = JSON.parse(raw); setState({ ...EMPTY, ...parsed, settings: migrateSettings(parsed.settings || {}), boxes: parsed.boxes?.length ? [BUILTIN_BOX, ...parsed.boxes.filter((b: BoxDef) => b.id !== BUILTIN_BOX.id)] : [BUILTIN_BOX], policy: { ...DEFAULT_POLICY, ...(parsed.policy || {}) }, budgets: { ...EMPTY.budgets, ...(parsed.budgets || {}) }, agents: parsed.agents?.length ? parsed.agents.map(normalizeAgent) : DEFAULT_AGENTS, appearance: { ...EMPTY.appearance, ...(parsed.appearance || {}) }, contextOpts: { ...EMPTY.contextOpts, ...(parsed.contextOpts || {}) } }); } } catch { /* fresh start */ }
  setSession(loadSession());
  setLoaded(true);
  }, []);
@@ -164,29 +190,14 @@ export default function BlackBoxApp() {
  append(w);
  await new Promise((r) => setTimeout(r, 14));
  }
- } else if (provider === "ollama") {
- const res = await fetch(`${s.settings.ollamaUrl.replace(/\/$/, "")}/api/chat`, {
- method: "POST", signal: controller.signal,
- headers: { "Content-Type": "application/json" },
- body: JSON.stringify({ model: fullPromptThread.model, stream: true, ...(typeof temperature === "number" ? { options: { temperature } } : {}), messages: [...(systemText ? [{ role: "system", content: systemText }] : []), ...fullPromptThread.messages.filter((m) => m.role !== "system").map((m) => ({ role: m.role, content: m.content }))].concat([{ role: "user", content: userText }]) }),
- });
- if (!res.ok || !res.body) throw new Error(`Ollama returned ${res.status}`);
- const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = "";
- for (;;) { const { done, value } = await reader.read(); if (done) break; buf += dec.decode(value, { stream: true });
- const lines = buf.split("\n"); buf = lines.pop() || "";
- for (const line of lines) { if (!line.trim()) continue; try { const j = JSON.parse(line); if (j.message?.content) append(j.message.content); } catch { /* partial */ } } }
  } else {
- const res = await fetch(`${s.settings.openaiUrl.replace(/\/$/, "")}/chat/completions`, {
- method: "POST", signal: controller.signal,
- headers: { "Content-Type": "application/json", ...(s.settings.openaiKey ? { Authorization: `Bearer ${s.settings.openaiKey}` } : {}) },
- body: JSON.stringify({ model: fullPromptThread.model, stream: true, ...(typeof temperature === "number" ? { temperature } : {}), messages: [...(systemText ? [{ role: "system", content: systemText }] : []), ...fullPromptThread.messages.filter((m) => m.role !== "system").map((m) => ({ role: m.role, content: m.content }))].concat([{ role: "user", content: userText }]) }),
- });
- if (!res.ok || !res.body) throw new Error(`Endpoint returned ${res.status}`);
- const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = "";
- for (;;) { const { done, value } = await reader.read(); if (done) break; buf += dec.decode(value, { stream: true });
- const lines = buf.split("\n"); buf = lines.pop() || "";
- for (const line of lines) { const l = line.trim(); if (!l.startsWith("data:")) continue; const data = l.slice(5).trim(); if (data === "[DONE]") break;
- try { const j = JSON.parse(data); const d = j.choices?.[0]?.delta?.content; if (d) append(d); } catch { /* partial */ } } }
+ const agentForRun = fullPromptThread.agentId ? (s.agents.find((a) => a.id === fullPromptThread.agentId) || null) : null;
+ const box = boxFor(s, agentForRun);
+ const ps = providerSettingsFor(s as any, provider as string);
+ // Box rule: an endpoint box lends its URL to ollama/custom providers.
+ const baseUrl = box.kind === "endpoint" && box.url && (provider === "ollama" || provider === "custom") ? box.url : ps.baseUrl;
+ const messages = [...(systemText ? [{ role: "system" as const, content: systemText }] : []), ...fullPromptThread.messages.filter((m) => m.role !== "system").map((m) => ({ role: m.role as "user" | "assistant" | "system", content: m.content })), { role: "user" as const, content: userText }];
+ await streamChat({ provider, baseUrl, apiKey: ps.apiKey, model: fullPromptThread.model, messages, temperature, signal: controller.signal, onToken: (d: string) => append(d) });
  }
  patchThread(threadId, (t) => ({ ...t, status: t.proposals.some((p) => p.status === "pending") ? "waiting-approval" : "done", messages: t.messages.map((m) => m.id === assistantId ? { ...m, tokens: estimateTokens(m.content) } : m) }));
  } catch (err) {
@@ -247,8 +258,16 @@ export default function BlackBoxApp() {
  // ===== Harness: create (or resume) the run record =====
  const runId = existingRunId || uid();
  const ctxPreview = buildContext(thread, stateRef.current.memories, stateRef.current.contextOpts, agent);
+ // ===== Runtime gate: a paused agent refuses new runs (traced + toasted, never silent) =====
+ if (agent?.paused && !existingRunId) {
+ const run: RunRecord = { id: runId, threadId: tid, threadTitle: thread.title, prompt: text, provider: thread.provider, model: thread.model, agentId: agent.id, status: "failed", createdAt: Date.now(), endedAt: Date.now(), tokensEst: 0, trace: [traceEvent("system", `Run refused — ${agent.name} is paused`, "Resume it in Harness → Runtimes. Nothing was sent to any model.")] };
+ setState((st) => ({ ...st, runs: [run, ...st.runs].slice(0, 120) }));
+ showToast(`${agent.name} is paused — run refused (see Harness trace)`);
+ if (raw === undefined) setInput("");
+ return;
+ }
  if (!existingRunId) {
- const run: RunRecord = { id: runId, threadId: tid, threadTitle: thread.title, prompt: text, provider: thread.provider, model: thread.model, agentId: agent?.id, status: "queued", createdAt: Date.now(), tokensEst: ctxPreview.totalTokens + estimateTokens(text), trace: [traceEvent("queued", "Run queued", `${thread.provider}/${thread.model}`), traceEvent("context", "Context assembled", `${ctxPreview.memories.length} memories · ${ctxPreview.historyMessages} history msgs · ~${ctxPreview.totalTokens} tok`), ...(agent ? [traceEvent("system", `Agent config applied: ${agent.name}`, `prompt "${agent.prompt.slice(0, 90)}${agent.prompt.length > 90 ? "…" : ""}" · tools [${agent.tools.join(", ") || "none"}] · plugins [${(agent.plugins || []).join(", ") || "none"}] · budget ${agent.budget ?? 20000} tok · effort ${agent.effort || "medium"} · temp ${agent.temperature ?? 0.7} · memory ${agent.memoryAccess === false ? "off" : "on"}`)] : [])] };
+ const run: RunRecord = { id: runId, threadId: tid, threadTitle: thread.title, prompt: text, provider: thread.provider, model: thread.model, agentId: agent?.id, status: "queued", createdAt: Date.now(), tokensEst: ctxPreview.totalTokens + estimateTokens(text), trace: [traceEvent("queued", "Run queued", `${thread.provider}/${thread.model}`), traceEvent("system", `Box: ${boxFor(stateRef.current, agent).name}`, boxFor(stateRef.current, agent).kind === "endpoint" ? (boxFor(stateRef.current, agent).url || "endpoint box") : "Runs in this browser"), traceEvent("context", "Context assembled", `${ctxPreview.memories.length} memories · ${ctxPreview.historyMessages} history msgs · ~${ctxPreview.totalTokens} tok`), ...(agent ? [traceEvent("system", `Agent config applied: ${agent.name}`, `prompt "${agent.prompt.slice(0, 90)}${agent.prompt.length > 90 ? "…" : ""}" · tools [${agent.tools.join(", ") || "none"}] · plugins [${(agent.plugins || []).join(", ") || "none"}] · budget ${agent.budget ?? 20000} tok · effort ${agent.effort || "medium"} · temp ${agent.temperature ?? 0.7} · memory ${agent.memoryAccess === false ? "off" : "on"}`)] : [])] };
  setState((s) => ({ ...s, runs: [run, ...s.runs].slice(0, 120) }));
  }
  const runningCount = stateRef.current.runs.filter((r) => r.status === "running" && r.id !== runId).length;
@@ -403,30 +422,6 @@ export default function BlackBoxApp() {
  return () => clearInterval(iv);
  }, [runTask]);
 
- // ---------- provider tests ----------
- const testOllama = async () => {
- setState((s) => ({ ...s, settings: { ...s.settings, ollamaStatus: "Testing…" } }));
- try {
- const res = await fetch(`${state.settings.ollamaUrl.replace(/\/$/, "")}/api/tags`);
- if (!res.ok) throw new Error(`HTTP ${res.status}`);
- const j = await res.json();
- const models: string[] = (j.models || []).map((m: { name: string }) => m.name);
- setState((s) => ({ ...s, settings: { ...s.settings, ollamaModels: models, ollamaStatus: models.length ? `Connected — ${models.length} model(s)` : "Connected — no models pulled yet (try: ollama pull llama3.1)" }, testedProvider: true }));
- showToast("Ollama connected");
- } catch (e) { setState((s) => ({ ...s, settings: { ...s.settings, ollamaStatus: `Unreachable: ${(e as Error).message}. Is ` + "`ollama serve`" + ` running?` } })); }
- };
- const testOpenAI = async () => {
- setState((s) => ({ ...s, settings: { ...s.settings, openaiStatus: "Testing…" } }));
- try {
- const res = await fetch(`${state.settings.openaiUrl.replace(/\/$/, "")}/models`, { headers: { ...(state.settings.openaiKey ? { Authorization: `Bearer ${state.settings.openaiKey}` } : {}) } });
- if (!res.ok) throw new Error(`HTTP ${res.status}`);
- const j = await res.json();
- const models: string[] = (j.data || []).map((m: { id: string }) => m.id).slice(0, 60);
- setState((s) => ({ ...s, settings: { ...s.settings, openaiModels: models, openaiStatus: `Connected — ${models.length} model(s)` }, testedProvider: true }));
- showToast("Endpoint connected");
- } catch (e) { setState((s) => ({ ...s, settings: { ...s.settings, openaiStatus: `Unreachable: ${(e as Error).message}` } })); }
- };
-
  const seedDemo = () => {
  const id = newThread({ title: "Welcome to BlackBox v1" });
  setTimeout(() => {
@@ -505,6 +500,7 @@ export default function BlackBoxApp() {
  { label: "Browser", hint: "View", run: () => setView("browser") },
  { label: "HUD / Ambient mode", hint: "View", run: () => setHudOpen(true) },
  { label: "Open Plugins", hint: "View", run: () => setView("plugins") },
+ { label: "Studios", hint: "View", run: () => setView("studios") },
  { label: "Open Schedules", hint: "View", run: () => setView("schedules") },
  { label: "Open Settings / Providers", hint: "View", run: () => setView("settings") },
  { label: "Image Prompt Studio", hint: "Plugin", run: () => setView("image") },
@@ -533,7 +529,7 @@ export default function BlackBoxApp() {
  <div className="flex items-center gap-2.5">
  <div className="bb-accent-bg sq-sm flex h-8 w-8 items-center justify-center text-sm font-black">B</div>
  <span className="text-[15px] font-bold">BlackBox</span>
- <span className="surface-3 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider" style={{ color: "var(--bb-accent)" }}>v4</span>
+ <span className="surface-3 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider" style={{ color: "var(--bb-accent)" }}>v5</span>
  </div>
  <span className="surface-2 ml-2 hidden items-center gap-2 rounded-full py-1.5 pl-3 pr-3.5 text-xs font-semibold md:flex">
  <span className="h-2 w-2 rounded-full" style={{ background: presence.dot }} />{presence.label}
@@ -554,37 +550,36 @@ export default function BlackBoxApp() {
  <motion.aside animate={{ width: sidebarCollapsed ? 76 : 264 }} transition={SPRING} className="surface-1 flex shrink-0 flex-col overflow-hidden">
  <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden p-3">
  {([
- { group: "Overview", items: [
+ { group: "Command", items: [
  { id: "command" as View, label: "Command Center", icon: <LayoutDashboard size={17} /> },
+ ]},
+ { group: "Work", items: [
  { id: "chat" as View, label: "Threads", icon: <Sparkles size={17} />, badge: state.threads.length || undefined },
  { id: "agents" as View, label: "Agents", icon: <Bot size={17} /> },
  { id: "approvals" as View, label: "Approvals", icon: <Inbox size={17} />, badge: pendingApprovals || undefined },
  { id: "automations" as View, label: "Automations", icon: <CalendarClock size={17} />, badge: state.tasks.filter((t) => t.enabled).length || undefined },
  ]},
- { group: "Studios & Tools", items: [
- { id: "image" as View, label: "Image Studio", icon: <ImageIcon size={17} /> },
- { id: "voice" as View, label: "Voice Studio", icon: <Mic size={17} /> },
- { id: "music" as View, label: "Music Studio", icon: <Music size={17} /> },
+ { group: "Create", items: [
+ { id: "studios" as View, label: "Studios", icon: <ImageIcon size={17} /> },
  { id: "plugins" as View, label: "Plugins", icon: <Puzzle size={17} /> },
- { id: "library" as View, label: "Prompt Library", icon: <Library size={17} /> },
  ]},
- { group: "Knowledge", items: [
- { id: "memory" as View, label: "Memory", icon: <Brain size={17} />, badge: state.memories.length || undefined },
- { id: "workspace" as View, label: "Workspace", icon: <BookOpen size={17} />, badge: state.notes.length || undefined },
- { id: "browser" as View, label: "Browser", icon: <Globe size={17} /> },
- ]},
- { group: "System", items: [
+ { group: "Inspect", items: [
  { id: "harness" as View, label: "Harness", icon: <Gauge size={17} />, badge: runningRuns || undefined },
- { id: "vault" as View, label: "Vault", icon: <KeyRound size={17} /> },
+ { id: "memory" as View, label: "Memory", icon: <Brain size={17} />, badge: state.memories.length || undefined },
  { id: "insights" as View, label: "Insights", icon: <BarChart3 size={17} /> },
- { id: "settings" as View, label: "Settings", icon: <Settings size={17} /> },
  ]},
  ]).map((g) => (
  <div key={g.group} className="mb-3">
- {!sidebarCollapsed && <div className="bb-meta px-2 pb-1.5">{g.group}</div>}
+ {!sidebarCollapsed && (
+ <button onClick={() => setOpenClusters((o) => ({ ...o, [g.group]: !clusterOpen(g.group) }))} aria-expanded={clusterOpen(g.group)} className="flex w-full items-center gap-1 px-2 pb-1.5 text-left">
+ <span className="bb-meta flex-1">{g.group}</span>
+ <ChevronDown size={12} className="transition-transform duration-300" style={{ transform: clusterOpen(g.group) ? "rotate(0deg)" : "rotate(-90deg)", color: "var(--bb-text-3)" }} />
+ </button>
+ )}
+ <motion.div initial={false} animate={{ height: sidebarCollapsed || clusterOpen(g.group) ? "auto" : 0, opacity: sidebarCollapsed || clusterOpen(g.group) ? 1 : 0 }} transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }} style={{ overflow: "hidden" }}>
  <div className="space-y-1">
  {g.items.map((m) => {
- const on = view === m.id || (m.id === "chat" && view === "chat");
+ const on = view === m.id || (m.id === "studios" && ["image", "voice", "music", "summarizer", "translator"].includes(view));
  return (
  <button key={m.id} title={m.label} onClick={() => setView(m.id)} className="relative flex h-9 w-full items-center gap-3 rounded-full px-3 text-[13px] font-medium" style={{ color: on ? "var(--bb-text)" : "var(--bb-text-2)" }}>
  {on && <motion.span layoutId="bb-nav-pill" transition={SPRING} className="surface-3 absolute inset-0 rounded-full" />}
@@ -595,6 +590,7 @@ export default function BlackBoxApp() {
  );
  })}
  </div>
+ </motion.div>
  </div>
  ))}
 
@@ -651,6 +647,23 @@ export default function BlackBoxApp() {
  </>
  )}
  </div>
+ {/* bottom cluster */}
+ <div className="space-y-1 px-3 pb-1">
+ {([
+ { id: "vault" as View, label: "Vault", icon: <KeyRound size={17} /> },
+ { id: "library" as View, label: "Prompt Library", icon: <Library size={17} /> },
+ { id: "settings" as View, label: "Settings", icon: <Settings size={17} /> },
+ ]).map((m) => {
+ const on = view === m.id;
+ return (
+ <button key={m.id} title={m.label} onClick={() => setView(m.id)} className="relative flex h-9 w-full items-center gap-3 rounded-full px-3 text-[13px] font-medium" style={{ color: on ? "var(--bb-text)" : "var(--bb-text-2)" }}>
+ {on && <motion.span layoutId="bb-nav-pill-bottom" transition={SPRING} className="surface-3 absolute inset-0 rounded-full" />}
+ <span className="relative z-10 shrink-0" style={on ? { color: "var(--bb-accent)" } : undefined}>{m.icon}</span>
+ {!sidebarCollapsed && <span className="relative z-10 flex-1 truncate text-left">{m.label}</span>}
+ </button>
+ );
+ })}
+ </div>
  {/* profile / sign out */}
  <div className="p-3">
  <div className="surface-2 sq-md flex items-center gap-2.5 p-2.5">
@@ -687,19 +700,12 @@ export default function BlackBoxApp() {
  <input value={active.title} onChange={(e) => patchThread(active.id, (t) => ({ ...t, title: e.target.value }))} className="min-w-[140px] flex-1 bg-transparent text-sm font-semibold text-slate-100 outline-none" />
  <span className={`flex items-center gap-1.5 rounded-full px-2 py-1 text-[11px] text-slate-400`}><span className={`h-1.5 w-1.5 rounded-full ${STATUS_META[active.status].cls}`} />{STATUS_META[active.status].label}</span>
  <span className="flex items-center gap-1.5" title="Provider status">
- <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: active.provider === "demo" ? "#a79bfa" : (active.provider === "ollama" ? (state.settings.ollamaStatus.startsWith("Connected") ? "#34d399" : "#6d7280") : (state.settings.openaiStatus.startsWith("Connected") ? "#34d399" : "#6d7280")) }} />
- <select aria-label="Provider and model" value={`${active.provider}::${active.model}`} onChange={(e) => { const [p, m] = e.target.value.split("::") as [ProviderId, string]; patchThread(active.id, (t) => ({ ...t, provider: p, model: m })); }} className="surface-3 sq-sm max-w-[240px] px-2.5 py-1.5 text-xs font-medium outline-none">
- {(Object.keys(PROVIDER_LABEL) as ProviderId[]).map((p) => (
- <optgroup key={p} label={`${PROVIDER_LABEL[p]}${p === "ollama" ? ` — ${state.settings.ollamaStatus}` : p === "openai" ? ` — ${state.settings.openaiStatus}` : " — always available"}`}>
- {modelsFor(state, p).map((m) => <option key={`${p}::${m}`} value={`${p}::${m}`}>{m}</option>)}
- </optgroup>
- ))}
- </select>
+ <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: active.provider === "demo" ? "#a79bfa" : statusDot(providerSettingsFor(state as any, active.provider as string).status) }} />
+ <Dropdown ariaLabel="Provider and model" className="w-[220px]" value={`${active.provider}::${active.model}`} onChange={(v) => { const idx = v.indexOf("::"); const pr = v.slice(0, idx) as ProviderId; const m = v.slice(idx + 2); patchThread(active.id, (t) => ({ ...t, provider: pr, model: m })); }}
+ options={PROVIDER_DEFS.flatMap((d) => modelsFor(state, d.id as ProviderId).map((m) => ({ value: `${d.id}::${m}`, label: m, group: `${d.id === "demo" ? "Demo (offline)" : d.name} — ${d.id === "demo" ? "always available" : providerSettingsFor(state as any, d.id).status}`, dot: statusDot(providerSettingsFor(state as any, d.id).status) })))} />
  </span>
- <select aria-label="Agent for this thread" value={active.agentId || ""} onChange={(e) => { const a = state.agents.find((x) => x.id === e.target.value); if (a) patchThread(active.id, (t) => ({ ...t, agentId: a.id, provider: a.provider, model: a.model, mode: a.mode, effort: a.effort || t.effort })); else patchThread(active.id, (t) => ({ ...t, agentId: undefined })); }} className="surface-3 sq-sm max-w-[180px] px-2.5 py-1.5 text-xs font-medium outline-none" title="Run this thread as an agent — its prompt, budget, policy and tools apply">
- <option value="">Agent: none</option>
- {state.agents.map((a) => <option key={a.id} value={a.id}>{a.emoji} {a.name}</option>)}
- </select>
+ <Dropdown ariaLabel="Agent for this thread" className="w-[170px]" value={active.agentId || ""} onChange={(v) => { const a = state.agents.find((x) => x.id === v); if (a) patchThread(active.id, (t) => ({ ...t, agentId: a.id, provider: a.provider, model: a.model, mode: a.mode, effort: a.effort || t.effort })); else patchThread(active.id, (t) => ({ ...t, agentId: undefined })); }}
+ options={[{ value: "", label: "Agent: none" }, ...state.agents.map((a) => ({ value: a.id, label: `${a.emoji} ${a.name}${a.paused ? " (paused)" : ""}` }))]} />
  <Btn onClick={() => { if (typeof window !== "undefined" && "speechSynthesis" in window) { const last = [...active.messages].reverse().find((m) => m.role === "assistant" && m.content); if (last) { window.speechSynthesis.cancel(); window.speechSynthesis.speak(new SpeechSynthesisUtterance(last.content.replace(/[#*`>]/g, "").slice(0, 600))); showToast("Reading last reply aloud"); } } }} title="Read last reply aloud (Voice Studio)"><Volume2 size={14} /> Speak</Btn>
  </div>
  {/* messages */}
@@ -741,9 +747,7 @@ export default function BlackBoxApp() {
  className="w-full resize-none bg-transparent px-3.5 pt-3 text-[15px] outline-none placeholder:text-slate-600" />
  <div className="flex flex-wrap items-center gap-1.5 px-2.5 pb-2.5">
  <SegPills id="perm-mode" options={[{ id: "plan", label: "Plan" }, { id: "ask", label: "Ask" }, { id: "auto", label: "Auto" }]} value={active.mode} onChange={(v) => patchThread(active.id, (t) => ({ ...t, mode: v as PermissionMode }))} />
- <select value={active.effort} onChange={(e) => patchThread(active.id, (t) => ({ ...t, effort: e.target.value as Thread["effort"] }))} className="rounded-lg bg-slate-900 px-2 py-1.5 text-[11px] outline-none" title="Reasoning effort">
- <option value="low">Effort: Low</option><option value="medium">Effort: Med</option><option value="high">Effort: High</option>
- </select>
+ <Dropdown ariaLabel="Reasoning effort" className="w-[118px]" value={active.effort} onChange={(v) => patchThread(active.id, (t) => ({ ...t, effort: v as Thread["effort"] }))} options={[{ value: "low", label: "Effort: Low" }, { value: "medium", label: "Effort: Med" }, { value: "high", label: "Effort: High" }]} />
  <button onClick={() => { const items = [...state.notes.map((n) => `Note: ${n.title}`), ...state.memories.map((m) => `Memory: ${m.text.slice(0, 30)}`)]; const nxt = items.find((i) => !contextChips.includes(i)); if (nxt) setContextChips([...contextChips, nxt]); else showToast("No more notes/memory to attach — create some first"); }} className="rounded-lg px-2 py-1.5 text-[11px] text-slate-300 hover:bg-slate-800" title="Attach a workspace note or memory as context">+ Context</button>
  <button onClick={() => setView("library")} className="rounded-lg px-2 py-1.5 text-[11px] text-slate-300 hover:bg-slate-800">Prompts</button>
  <button onClick={() => setContextOpen((v) => !v)} className={`rounded-full px-2.5 py-1.5 text-[11px] font-semibold ${contextOpen ? "surface-4" : "surface-3"}`} title="Preview exactly what context the next run sends (harness)">Context preview</button>
@@ -790,7 +794,7 @@ export default function BlackBoxApp() {
  </div>
  )}
  {view === "harness" && <div className="min-h-0 flex-1 overflow-y-auto"><HarnessView state={state} setState={setState} cancelRun={cancelRun} retryRun={retryRun} replayRun={replayRun} showToast={showToast} focusAgentId={harnessAgentId} onFocusAgent={setHarnessAgentId} goThread={briefAgent} /></div>}
- {view === "vault" && <div className="min-h-0 flex-1 overflow-y-auto"><VaultView state={state} setState={setState} testOllama={testOllama} testOpenAI={testOpenAI} /></div>}
+ {view === "vault" && <div className="min-h-0 flex-1 overflow-y-auto"><VaultView state={state} setState={setState} showToast={showToast} /></div>}
  {view === "insights" && <div className="min-h-0 flex-1 overflow-y-auto"><InsightsView state={state} usage={usage} /></div>}
  {view === "memory" && <ViewShell title="Memory" sub="Everything BlackBox knows about you — visible, editable, deletable. Learned only from your messages and your approvals, never silently from pages."><div className="sq surface-2 p-5"><MemoryTab state={state} setState={setState} showToast={showToast} /></div></ViewShell>}
  {view === "workspace" && <ViewShell title="Workspace" sub="The agent's own files: notes, summaries, prompts and blueprints it created — all inspectable, all yours."><div className="sq surface-2 p-5"><WorkspaceTab state={state} setState={setState} showToast={showToast} /></div></ViewShell>}
@@ -848,7 +852,21 @@ export default function BlackBoxApp() {
  {view === "settings" && settingsTab === "providers" && (
  <div className="flex min-h-0 flex-1 flex-col">
  <div className="mx-auto w-full max-w-3xl shrink-0 px-5 pt-5"><SegPills id="settings-tabs" options={[{ id: "profile", label: "Profile" }, { id: "appearance", label: "Appearance" }, { id: "providers", label: "Providers" }, { id: "policy", label: "Policy" }, { id: "data", label: "Data" }]} value={settingsTab} onChange={setSettingsTab} /></div>
- <SettingsView state={state} setState={setState} testOllama={testOllama} testOpenAI={testOpenAI} />
+ <SettingsView state={state} setState={setState} showToast={showToast} />
+ </div>
+ )}
+ {view === "studios" && (
+ <div className="flex min-h-0 flex-1 flex-col">
+ <div className="mx-auto w-full max-w-3xl shrink-0 px-5 pt-5">
+ <h2 className="text-xl font-bold text-white">Studios</h2>
+ <p className="mb-3 mt-1 text-sm text-slate-400">One home for every studio — switch without leaving Create.</p>
+ <SegPills id="studio-switcher" options={[{ id: "image", label: "Image" }, { id: "voice", label: "Voice" }, { id: "music", label: "Music" }, { id: "summarizer", label: "Summarizer" }, { id: "translator", label: "Translator" }]} value={studioTab} onChange={(v) => setStudioTab(v as typeof studioTab)} />
+ </div>
+ {studioTab === "image" && <ImageStudio state={state} showToast={showToast} setState={setState} />}
+ {studioTab === "voice" && <VoiceStudio messages={active?.messages || []} onUseText={(t: string) => { setView("chat"); setInput(t); }} />}
+ {studioTab === "music" && <MusicStudio setState={setState} showToast={showToast} />}
+ {studioTab === "summarizer" && <SummarizerView setState={setState} showToast={showToast} />}
+ {studioTab === "translator" && <TranslatorView sendToThread={(t: string) => { setView("chat"); setInput(t); if (!active) newThread(); }} />}
  </div>
  )}
  {view === "image" && <ImageStudio state={state} showToast={showToast} setState={setState} />}
@@ -1077,37 +1095,14 @@ function SchedulesView({ state, setState, runTask, newThread, showToast }: any) 
  );
 }
 
-function SettingsView({ state, setState, testOllama, testOpenAI }: any) {
- const set = (fn: (s: SettingsState) => SettingsState) => setState((s: AppState) => ({ ...s, settings: fn(s.settings) }));
+function SettingsView({ state, setState, showToast }: any) {
  return (
- <ViewShell title="Settings — providers" sub="Keys live only in this browser's local storage and are sent only to the endpoint you type. There is no BlackBox account and no BlackBox server.">
- <div className="space-y-3">
- <div className={cardCls}>
- <div className="flex items-center gap-2 text-sm font-semibold text-white"><Cpu size={15} className="text-emerald-300" /> Ollama — truly local models</div>
- <p className="mt-1 text-xs leading-relaxed text-slate-400">Run <code className="rounded bg-slate-800 px-1">ollama serve</code>, pull a model (<code className="rounded bg-slate-800 px-1">ollama pull llama3.1</code>), then test. Tip: start Ollama with <code className="rounded bg-slate-800 px-1">OLLAMA_ORIGINS=*</code> so this page may call it.</p>
- <div className="mt-3 flex gap-2"><input value={state.settings.ollamaUrl} onChange={(e) => set((x) => ({ ...x, ollamaUrl: e.target.value }))} className={inputCls} /><button onClick={testOllama} className="shrink-0 rounded-lg bg-gradient-to-r from-blue-600 to-purple-600 px-3.5 text-xs font-semibold text-white">Test connection</button></div>
- <div className="mt-2 text-xs text-slate-400">Status: {state.settings.ollamaStatus}</div>
- {state.settings.ollamaModels.length > 0 && <div className="mt-2 flex flex-wrap gap-1.5">{state.settings.ollamaModels.map((m: string) => <span key={m} className="rounded-full bg-slate-800 px-2 py-0.5 text-[11px]">{m}</span>)}</div>}
- </div>
- <div className={cardCls}>
- <div className="flex items-center gap-2 text-sm font-semibold text-white"><Zap size={15} className="text-amber-300" /> OpenAI-compatible endpoint</div>
- <p className="mt-1 text-xs leading-relaxed text-slate-400">OpenAI, OpenRouter, LM Studio, vLLM, llama.cpp server — anything that speaks <code className="rounded bg-slate-800 px-1">/chat/completions</code> and <code className="rounded bg-slate-800 px-1">/models</code>.</p>
- <div className="mt-3 space-y-2">
- <input value={state.settings.openaiUrl} onChange={(e) => set((x) => ({ ...x, openaiUrl: e.target.value }))} placeholder="Base URL, e.g. https://api.openai.com/v1" className={inputCls} />
- <input type="password" value={state.settings.openaiKey} onChange={(e) => set((x) => ({ ...x, openaiKey: e.target.value }))} placeholder="API key (stored locally only)" className={inputCls} />
- <button onClick={testOpenAI} className="rounded-lg bg-gradient-to-r from-blue-600 to-purple-600 px-3.5 py-2 text-xs font-semibold text-white">Test connection</button>
- <div className="text-xs text-slate-400">Status: {state.settings.openaiStatus}</div>
- {state.settings.openaiModels.length > 0 && <div className="flex flex-wrap gap-1.5">{state.settings.openaiModels.slice(0, 24).map((m: string) => <span key={m} className="rounded-full bg-slate-800 px-2 py-0.5 text-[11px]">{m}</span>)}</div>}
- </div>
- </div>
- <div className={cardCls}>
- <div className="flex items-center gap-2 text-sm font-semibold text-white"><Sparkles size={15} className="text-purple-300" /> Demo (offline) — always available</div>
- <p className="mt-1 text-xs leading-relaxed text-slate-400">No server, no key, $0. Streams honest demo answers, runs the built-in summarizer and studios, and exercises approvals, memory and schedules so the whole app is testable anywhere.</p>
- </div>
- <div className={cardCls}>
+ <ViewShell title="Settings — providers & boxes" sub="Keys live only in this browser's local storage and are sent only to the endpoint you type. There is no BlackBox account and no BlackBox server.">
+ <ProvidersPanel state={state} setState={setState} showToast={showToast} />
+ <div className="mt-4"><BoxesPanel state={state} setState={setState} showToast={showToast} /></div>
+ <div className={`${cardCls} mt-4`}>
  <div className="text-sm font-semibold text-white">Danger zone</div>
  <button onClick={() => { if (confirm("Erase ALL BlackBox data in this browser (threads, memory, notes, tasks, keys)?")) { localStorage.removeItem(LS_KEY); location.reload(); } }} className="mt-2 rounded-lg px-3 py-1.5 text-xs font-medium text-red-300 hover:bg-red-500/10">Erase all local BlackBox data</button>
- </div>
  </div>
  </ViewShell>
  );
@@ -1219,7 +1214,7 @@ function TranslatorView({ sendToThread }: any) {
  <textarea value={text} onChange={(e) => setText(e.target.value)} rows={5} placeholder="Text to translate…" className={inputCls} />
  <div className="mt-2 flex items-center gap-2">
  <span className="text-xs text-slate-400">Translate to</span>
- <select value={to} onChange={(e) => setTo(e.target.value)} className="rounded-lg bg-slate-900 px-2 py-1.5 text-xs outline-none">{langs.map((l) => <option key={l}>{l}</option>)}</select>
+ <Dropdown ariaLabel="Target language" className="w-36" value={to} onChange={setTo} options={langs.map((l) => ({ value: l, label: l }))} />
  <button disabled={!text.trim()} onClick={() => sendToThread(`Translate the following into ${to}. Give only the translation, then one line on any idiom you had to adapt:\n\n${text}`)} className="ml-auto flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-blue-600 to-purple-600 px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-40"><Languages size={13} /> Translate in a thread</button>
  </div>
  </ViewShell>

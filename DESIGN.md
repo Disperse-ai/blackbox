@@ -175,3 +175,23 @@ passes (headline + primary dominate); M6 end states verified in stills.
   the standard token/easing; the only exception remains the Collapse
   signature — PASS. A7: Collapse reduced-motion end state by construction —
   PASS with the same note as v3.
+
+## v5 notes (2026-12-03)
+
+- **L4 is the default bar now** (see GRADES.md): live, honest, token-consistent,
+  animated on the standard motion tokens, and the interaction demonstrates the
+  feature. Native OS controls are banned in the app: one custom Dropdown
+  component (squircle trigger, rotating chevron, lift-shadow popover, group
+  labels, status dots) replaces every native select.
+- **Sidebar is clustered, not listed:** Command / Work / Create / Inspect +
+  a bottom utility cluster, each animated open/closed with persisted state.
+  Studios are one item with an in-view switcher.
+- **Providers are real and plural:** Demo (labelled offline), Ollama, OpenAI,
+  Anthropic, xAI, OpenRouter, Custom — one streaming path, Vault-only keys,
+  connection tests that show their real result. Subscriptions are explained
+  honestly and routed to the two paths that work (API key, or a signed-in
+  local endpoint added as a Box) — never a fake sign-in.
+- **Boxes:** an agent runs on a box ("This browser" built-in, or a user
+  endpoint). The box is chosen per agent, lends its URL to local/custom
+  providers, and is named in every run trace. Runtimes are managed in the
+  Harness: pause refuses runs (traced), cancel works per live run.
