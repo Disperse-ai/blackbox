@@ -53,11 +53,11 @@ function migrateSettings(raw: any): SettingsState {
 const EMPTY: AppState = { threads: [], activeId: null, memories: [], notes: [], tasks: [], enabledPlugins: ["prompt-library", "voice-studio"], activity: [], changes: [], settings: DEFAULT_SETTINGS, testedProvider: false, boxes: [BUILTIN_BOX], runs: [], policy: { ...DEFAULT_POLICY }, budgets: { perThread: 20000, global: 200000 }, agents: DEFAULT_AGENTS, concurrency: 3, dismissedNudges: [], appearance: { density: "comfortable", accent: "violet" }, contextOpts: { includeMemory: true, includeHistory: true } };
 
 const STATUS_META: Record<Thread["status"], { label: string; cls: string }> = {
- idle: { label: "Idle", cls: "bg-slate-500" },
+ idle: { label: "Idle", cls: "bg-[var(--bb-text-3)]" },
  working: { label: "Working", cls: "bg-emerald-400 animate-pulse" },
  "waiting-approval": { label: "Waiting approval", cls: "bg-amber-400 animate-pulse" },
  "waiting-input": { label: "Waiting input", cls: "bg-sky-400" },
- done: { label: "Done", cls: "bg-purple-400" },
+ done: { label: "Done", cls: "bg-[var(--bb-accent)]" },
  error: { label: "Error", cls: "bg-red-400" },
 };
 const PROVIDER_LABEL: Record<string, string> = Object.fromEntries(PROVIDER_DEFS.map((d) => [d.id, d.id === "demo" ? "Demo (offline)" : d.name]));
@@ -480,9 +480,9 @@ export default function BlackBoxApp() {
 
  // ---------- small render helpers ----------
  const Btn = ({ children, onClick, cls = "", title }: { children: React.ReactNode; onClick?: () => void; cls?: string; title?: string }) => (
- <button title={title} onClick={onClick} className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition hover:bg-slate-800 ${cls}`}>{children}</button>
+ <button title={title} onClick={onClick} className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition hover:bg-[var(--bb-surface-3)] ${cls}`}>{children}</button>
  );
- const SectionTitle = ({ children }: { children: React.ReactNode }) => <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">{children}</div>;
+ const SectionTitle = ({ children }: { children: React.ReactNode }) => <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--bb-text-3)]">{children}</div>;
 
  const filteredThreads = state.threads.filter((t) => t.title.toLowerCase().includes(search.toLowerCase()));
  const paletteItems: { label: string; hint: string; run: () => void }[] = [
@@ -516,7 +516,7 @@ export default function BlackBoxApp() {
  ...state.threads.map((t) => ({ label: `Thread: ${t.title}`, hint: STATUS_META[t.status].label, run: () => { setState((s) => ({ ...s, activeId: t.id })); setView("chat"); } })),
  ].filter((i) => i.label.toLowerCase().includes(paletteQ.toLowerCase()));
 
- if (!loaded) return <div className="flex min-h-screen items-center justify-center bg-[#07090d] text-slate-400"><Loader2 className="mr-2 animate-spin" /> Loading BlackBox…</div>;
+ if (!loaded) return <div className="flex min-h-screen items-center justify-center bg-[var(--bb-bg)] text-[var(--bb-text-2)]"><Loader2 className="mr-2 animate-spin" /> Loading BlackBox…</div>;
  if (!session) return <AuthScreen onSession={(sess) => { saveSession(sess); setSession(sess); }} />;
  const ACCENTS: Record<string, string> = { violet: "#7c6cf0", blue: "#4f8ff7", cyan: "#22b8d4", rose: "#f06c9a" };
 
@@ -675,21 +675,21 @@ export default function BlackBoxApp() {
  </motion.aside>
 
  {/* ===== Center ===== */}
- <main className="flex min-w-0 flex-1 flex-col bg-[#07090d]">
+ <main className="flex min-w-0 flex-1 flex-col bg-[var(--bb-bg)]">
  {view === "chat" && (
  !active ? (
  <div className="flex flex-1 flex-col items-center justify-center px-6 text-center">
- <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-purple-600 shadow-[0_0_50px_rgba(124,58,237,0.35)]"><Terminal className="text-white" size={30} /></div>
+ <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--bb-accent)] shadow-[0_0_50px_rgba(124,58,237,0.35)]"><Terminal className="text-white" size={30} /></div>
  <h1 className="text-2xl font-bold text-white">All your AI models. One control plane.</h1>
- <p className="mt-2 max-w-md text-sm leading-relaxed text-slate-400">T3-grade parallel threads and approvals, Nod-grade memory, schedules and an agent workspace — for chat, image, voice and music models, local-first. No account, no server: everything on this page lives in your browser.</p>
+ <p className="mt-2 max-w-md text-sm leading-relaxed text-[var(--bb-text-2)]">T3-grade parallel threads and approvals, Nod-grade memory, schedules and an agent workspace — for chat, image, voice and music models, local-first. No account, no server: everything on this page lives in your browser.</p>
  <div className="mt-6 flex flex-wrap justify-center gap-2">
  <button onClick={() => newThread()} className="bb-accent-bg sq-md px-4 py-2.5 text-sm font-bold">Start a thread</button>
- <button onClick={seedDemo} className="rounded-lg px-4 py-2.5 text-sm font-medium hover:bg-slate-900">Load demo conversation</button>
- <button onClick={() => setView("settings")} className="rounded-lg px-4 py-2.5 text-sm font-medium hover:bg-slate-900">Connect a real model</button>
+ <button onClick={seedDemo} className="rounded-lg px-4 py-2.5 text-sm font-medium hover:bg-[var(--bb-surface-4)]">Load demo conversation</button>
+ <button onClick={() => setView("settings")} className="rounded-lg px-4 py-2.5 text-sm font-medium hover:bg-[var(--bb-surface-4)]">Connect a real model</button>
  </div>
  <div className="mt-8 grid max-w-2xl grid-cols-1 gap-2 text-left sm:grid-cols-3">
  {[["Parallel threads", "Each with its own model + permissions, streaming at once."], ["Approvals, not vibes", "Memory, notes and schedules only happen with your OK."], ["Inspectable memory", "Everything the agent knows is visible, editable, deletable."]].map(([t, d]) => (
- <div key={t} className="rounded-xl bg-slate-900/40 p-3"><div className="text-[13px] font-semibold text-slate-100">{t}</div><div className="mt-1 text-xs leading-relaxed text-slate-500">{d}</div></div>
+ <div key={t} className="rounded-xl bg-[var(--bb-surface-2)] p-3"><div className="text-[13px] font-semibold text-[var(--bb-text)]">{t}</div><div className="mt-1 text-xs leading-relaxed text-[var(--bb-text-3)]">{d}</div></div>
  ))}
  </div>
  </div>
@@ -697,8 +697,8 @@ export default function BlackBoxApp() {
  <>
  {/* thread header */}
  <div className="flex shrink-0 flex-wrap items-center gap-2 px-4 py-2">
- <input value={active.title} onChange={(e) => patchThread(active.id, (t) => ({ ...t, title: e.target.value }))} className="min-w-[140px] flex-1 bg-transparent text-sm font-semibold text-slate-100 outline-none" />
- <span className={`flex items-center gap-1.5 rounded-full px-2 py-1 text-[11px] text-slate-400`}><span className={`h-1.5 w-1.5 rounded-full ${STATUS_META[active.status].cls}`} />{STATUS_META[active.status].label}</span>
+ <input value={active.title} onChange={(e) => patchThread(active.id, (t) => ({ ...t, title: e.target.value }))} className="min-w-[140px] flex-1 bg-transparent text-sm font-semibold text-[var(--bb-text)] outline-none" />
+ <span className={`flex items-center gap-1.5 rounded-full px-2 py-1 text-[11px] text-[var(--bb-text-2)]`}><span className={`h-1.5 w-1.5 rounded-full ${STATUS_META[active.status].cls}`} />{STATUS_META[active.status].label}</span>
  <span className="flex items-center gap-1.5" title="Provider status">
  <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: active.provider === "demo" ? "#a79bfa" : statusDot(providerSettingsFor(state as any, active.provider as string).status) }} />
  <Dropdown ariaLabel="Provider and model" className="w-[220px]" value={`${active.provider}::${active.model}`} onChange={(v) => { const idx = v.indexOf("::"); const pr = v.slice(0, idx) as ProviderId; const m = v.slice(idx + 2); patchThread(active.id, (t) => ({ ...t, provider: pr, model: m })); }}
@@ -711,18 +711,18 @@ export default function BlackBoxApp() {
  {/* messages */}
  <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
  <div className="mx-auto max-w-3xl space-y-5">
- {active.messages.length === 0 && <div className="rounded-xl p-6 text-center text-sm text-slate-500">Empty thread. Ask anything — or try <button className="text-purple-300 underline" onClick={() => setInput("remember that I prefer local models and full privacy")}>“remember that…”</button> to see an approval card, or <button className="text-purple-300 underline" onClick={() => setInput("Remind me every morning to review my agent tasks — schedule it")}>ask for a schedule</button>.</div>}
+ {active.messages.length === 0 && <div className="rounded-xl p-6 text-center text-sm text-[var(--bb-text-3)]">Empty thread. Ask anything — or try <button className="text-[var(--bb-accent)] underline" onClick={() => setInput("remember that I prefer local models and full privacy")}>“remember that…”</button> to see an approval card, or <button className="text-[var(--bb-accent)] underline" onClick={() => setInput("Remind me every morning to review my agent tasks — schedule it")}>ask for a schedule</button>.</div>}
  {active.messages.map((m) => (
  <div key={m.id} className={`flex gap-3 ${m.role === "user" ? "flex-row-reverse" : ""}`}>
- <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${m.role === "user" ? "bg-blue-600/25 text-blue-300" : "bg-gradient-to-br from-blue-600 to-purple-600 text-white"}`}>{m.role === "user" ? "You" : "BB"}</div>
- <div className={`min-w-0 max-w-[85%] rounded-2xl px-4 py-3 ${m.role === "user" ? "rounded-tr-sm bg-blue-600/15" : "rounded-tl-sm bg-slate-900/50"}`}>
+ <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-xs font-bold ${m.role === "user" ? "bg-[var(--bb-surface-3)] text-[var(--bb-text)]" : "bg-[var(--bb-accent)] text-white"}`}>{m.role === "user" ? "You" : "BB"}</div>
+ <div className={`min-w-0 max-w-[85%] rounded-2xl px-4 py-3 ${m.role === "user" ? "rounded-tr-sm bg-[var(--bb-surface-3)]" : "rounded-tl-sm bg-[var(--bb-surface-2)]"}`}>
  {m.kind === "plan" && <div className="mb-2 inline-flex items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300"><ShieldCheck size={11} /> Plan mode — nothing executed</div>}
- {m.content ? <Markdown text={m.content} /> : <div className="flex items-center gap-2 py-1 text-sm text-slate-500"><Loader2 size={14} className="animate-spin" /> Thinking…</div>}
- <div className="mt-2 flex items-center gap-2 text-[11px] text-slate-600">
+ {m.content ? <Markdown text={m.content} /> : <div className="flex items-center gap-2 py-1 text-sm text-[var(--bb-text-3)]"><Loader2 size={14} className="animate-spin" /> Thinking…</div>}
+ <div className="mt-2 flex items-center gap-2 text-[11px] text-[var(--bb-text-3)]">
  <span>{fmtTime(m.createdAt)}</span>{m.model && <span>· {m.model}</span>}{typeof m.tokens === "number" && m.tokens > 0 && <span>· {m.tokens} tok</span>}
  {m.role === "assistant" && m.content && <>
- <button onClick={() => { navigator.clipboard?.writeText(m.content); showToast("Copied"); }} className="ml-1 hover:text-slate-300" title="Copy"><Copy size={12} /></button>
- <button onClick={() => { const prev = [...active.messages].reverse().find((x) => x.role === "user"); if (prev) { patchThread(active.id, (t) => ({ ...t, messages: t.messages.filter((x) => x.id !== m.id) })); setTimeout(() => send(prev.content, { ...active, messages: active.messages.filter((x) => x.id !== m.id) }), 30); } }} className="hover:text-slate-300" title="Regenerate"><RefreshCw size={12} /></button>
+ <button onClick={() => { navigator.clipboard?.writeText(m.content); showToast("Copied"); }} className="ml-1 hover:text-[var(--bb-text-2)]" title="Copy"><Copy size={12} /></button>
+ <button onClick={() => { const prev = [...active.messages].reverse().find((x) => x.role === "user"); if (prev) { patchThread(active.id, (t) => ({ ...t, messages: t.messages.filter((x) => x.id !== m.id) })); setTimeout(() => send(prev.content, { ...active, messages: active.messages.filter((x) => x.id !== m.id) }), 30); } }} className="hover:text-[var(--bb-text-2)]" title="Regenerate"><RefreshCw size={12} /></button>
  </>}
  </div>
  </div>
@@ -731,7 +731,7 @@ export default function BlackBoxApp() {
  {/* approval cards */}
  {active.proposals.filter((p) => p.status === "pending").map((p) => <ApprovalCard key={p.id} p={p} onDecide={(d, edited) => decideProposal(active, p, d, edited)} />)}
  {active.proposals.filter((p) => p.status !== "pending").slice(-3).map((p) => (
- <div key={p.id} className="ml-11 flex items-center gap-2 text-xs text-slate-500"><span className={p.status === "denied" ? "text-red-400" : "text-emerald-400"}>{p.status === "denied" ? <X size={13} /> : <Check size={13} />}</span>{p.title} — {p.status}</div>
+ <div key={p.id} className="ml-11 flex items-center gap-2 text-xs text-[var(--bb-text-3)]"><span className={p.status === "denied" ? "text-red-400" : "text-emerald-400"}>{p.status === "denied" ? <X size={13} /> : <Check size={13} />}</span>{p.title} — {p.status}</div>
  ))}
  </div>
  </div>
@@ -740,20 +740,20 @@ export default function BlackBoxApp() {
  <div className="mx-auto max-w-3xl">
  {contextChips.length > 0 && <div className="mb-2 flex flex-wrap gap-1.5">{contextChips.map((c) => <span key={c} className="flex items-center gap-1 rounded-full bg-cyan-500/10 px-2 py-0.5 text-[11px] text-cyan-200">{c}<button onClick={() => setContextChips(contextChips.filter((x) => x !== c))}><X size={11} /></button></span>)}</div>}
  {contextOpen && <ContextPanel preview={buildContext(active, state.memories, state.contextOpts, state.agents.find((a) => a.id === active.agentId) || null)} opts={state.contextOpts} setOpts={(o: any) => setState((st) => ({ ...st, contextOpts: o }))} />}
- <div className="rounded-2xl bg-slate-900/60">
+ <div className="rounded-2xl bg-[var(--bb-surface-2)]">
  <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={3}
  onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
  placeholder="Message this thread… (Enter to send · try “remember that …” or “schedule a daily brief”)"
- className="w-full resize-none bg-transparent px-3.5 pt-3 text-[15px] outline-none placeholder:text-slate-600" />
+ className="w-full resize-none bg-transparent px-3.5 pt-3 text-[15px] outline-none placeholder:text-[var(--bb-text-3)]" />
  <div className="flex flex-wrap items-center gap-1.5 px-2.5 pb-2.5">
  <SegPills id="perm-mode" options={[{ id: "plan", label: "Plan" }, { id: "ask", label: "Ask" }, { id: "auto", label: "Auto" }]} value={active.mode} onChange={(v) => patchThread(active.id, (t) => ({ ...t, mode: v as PermissionMode }))} />
  <Dropdown ariaLabel="Reasoning effort" className="w-[118px]" value={active.effort} onChange={(v) => patchThread(active.id, (t) => ({ ...t, effort: v as Thread["effort"] }))} options={[{ value: "low", label: "Effort: Low" }, { value: "medium", label: "Effort: Med" }, { value: "high", label: "Effort: High" }]} />
- <button onClick={() => { const items = [...state.notes.map((n) => `Note: ${n.title}`), ...state.memories.map((m) => `Memory: ${m.text.slice(0, 30)}`)]; const nxt = items.find((i) => !contextChips.includes(i)); if (nxt) setContextChips([...contextChips, nxt]); else showToast("No more notes/memory to attach — create some first"); }} className="rounded-lg px-2 py-1.5 text-[11px] text-slate-300 hover:bg-slate-800" title="Attach a workspace note or memory as context">+ Context</button>
- <button onClick={() => setView("library")} className="rounded-lg px-2 py-1.5 text-[11px] text-slate-300 hover:bg-slate-800">Prompts</button>
+ <button onClick={() => { const items = [...state.notes.map((n) => `Note: ${n.title}`), ...state.memories.map((m) => `Memory: ${m.text.slice(0, 30)}`)]; const nxt = items.find((i) => !contextChips.includes(i)); if (nxt) setContextChips([...contextChips, nxt]); else showToast("No more notes/memory to attach — create some first"); }} className="rounded-lg px-2 py-1.5 text-[11px] text-[var(--bb-text-2)] hover:bg-[var(--bb-surface-3)]" title="Attach a workspace note or memory as context">+ Context</button>
+ <button onClick={() => setView("library")} className="rounded-lg px-2 py-1.5 text-[11px] text-[var(--bb-text-2)] hover:bg-[var(--bb-surface-3)]">Prompts</button>
  <button onClick={() => setContextOpen((v) => !v)} className={`rounded-full px-2.5 py-1.5 text-[11px] font-semibold ${contextOpen ? "surface-4" : "surface-3"}`} title="Preview exactly what context the next run sends (harness)">Context preview</button>
  <VoiceDictate onText={(txt) => setInput((v) => (v ? v + " " : "") + txt)} />
  <div className="ml-auto flex items-center gap-2">
- <span className="hidden text-[11px] text-slate-600 sm:block">{estimateTokens(input)} tok</span>
+ <span className="hidden text-[11px] text-[var(--bb-text-3)] sm:block">{estimateTokens(input)} tok</span>
  {active.status === "working" ? (
  <button onClick={() => stop(active.id)} className="flex items-center gap-1.5 rounded-lg bg-red-600 px-3.5 py-2 text-[13px] font-semibold text-white hover:bg-red-500"><Square size={13} /> Stop</button>
  ) : (
@@ -762,7 +762,7 @@ export default function BlackBoxApp() {
  </div>
  </div>
  </div>
- <div className="mt-1.5 text-center text-[11px] text-slate-600">{PROVIDER_LABEL[active.provider]} · {active.model} · {active.mode === "plan" ? "Plan mode: replies only, zero side-effects" : active.mode === "ask" ? "Ask mode: side-effects need your approval" : "Auto mode: side-effects execute and are logged"} · stored only in this browser</div>
+ <div className="mt-1.5 text-center text-[11px] text-[var(--bb-text-3)]">{PROVIDER_LABEL[active.provider]} · {active.model} · {active.mode === "plan" ? "Plan mode: replies only, zero side-effects" : active.mode === "ask" ? "Ask mode: side-effects need your approval" : "Auto mode: side-effects execute and are logged"} · stored only in this browser</div>
  </div>
  </div>
  </>
@@ -859,7 +859,7 @@ export default function BlackBoxApp() {
  <div className="flex min-h-0 flex-1 flex-col">
  <div className="mx-auto w-full max-w-3xl shrink-0 px-5 pt-5">
  <h2 className="text-xl font-bold text-white">Studios</h2>
- <p className="mb-3 mt-1 text-sm text-slate-400">One home for every studio — switch without leaving Create.</p>
+ <p className="mb-3 mt-1 text-sm text-[var(--bb-text-2)]">One home for every studio — switch without leaving Create.</p>
  <SegPills id="studio-switcher" options={[{ id: "image", label: "Image" }, { id: "voice", label: "Voice" }, { id: "music", label: "Music" }, { id: "summarizer", label: "Summarizer" }, { id: "translator", label: "Translator" }]} value={studioTab} onChange={(v) => setStudioTab(v as typeof studioTab)} />
  </div>
  {studioTab === "image" && <ImageStudio state={state} showToast={showToast} setState={setState} />}
@@ -889,7 +889,7 @@ export default function BlackBoxApp() {
  { id: "memory" as InspectorTab, label: "Memory", icon: <Brain size={13} /> },
  { id: "usage" as InspectorTab, label: "Usage", icon: <BarChart3 size={13} /> },
  ]).map((t) => (
- <button key={t.id} onClick={() => setTab(t.id)} className={`flex items-center gap-1 rounded-md px-2 py-1.5 text-[11px] font-medium ${tab === t.id ? "bg-purple-500/20 text-purple-200" : "text-slate-400 hover:bg-slate-900"}`}>{t.icon}{t.label}</button>
+ <button key={t.id} onClick={() => setTab(t.id)} className={`flex items-center gap-1 rounded-md px-2 py-1.5 text-[11px] font-medium ${tab === t.id ? "bg-[var(--bb-surface-3)] text-[var(--bb-text)]" : "text-[var(--bb-text-2)] hover:bg-[var(--bb-surface-4)]"}`}>{t.icon}{t.label}</button>
  ))}
  </div>
  <div className="min-h-0 flex-1 overflow-y-auto p-3">
@@ -899,8 +899,8 @@ export default function BlackBoxApp() {
  {state.activity.length === 0 && <Empty text="No activity yet. Send a message and every turn, action and provider call lands here." />}
  {[...state.activity.filter((a) => !active || a.threadId === active.id), ...state.activity.filter((a) => active && a.threadId !== active.id)].slice(0, 60).map((a) => (
  <div key={a.id} className="flex gap-2.5 text-xs">
- <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${a.kind === "action" ? "bg-amber-400" : a.kind === "schedule" ? "bg-cyan-400" : a.kind === "provider" ? "bg-red-400" : "bg-purple-400"}`} />
- <div className="min-w-0"><div className="text-slate-200">{a.label}</div>{a.detail && <div className="truncate text-slate-500">{a.detail}</div>}<div className="text-[10px] text-slate-600">{fmtDate(a.at)}</div></div>
+ <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${a.kind === "action" ? "bg-amber-400" : a.kind === "schedule" ? "bg-cyan-400" : a.kind === "provider" ? "bg-red-400" : "bg-[var(--bb-accent)]"}`} />
+ <div className="min-w-0"><div className="text-[var(--bb-text)]">{a.label}</div>{a.detail && <div className="truncate text-[var(--bb-text-3)]">{a.detail}</div>}<div className="text-[10px] text-[var(--bb-text-3)]">{fmtDate(a.at)}</div></div>
  </div>
  ))}
  </div>
@@ -910,9 +910,9 @@ export default function BlackBoxApp() {
  <SectionTitle>Checkpoints — what each turn changed</SectionTitle>
  {state.changes.length === 0 && <Empty text="No checkpoints yet. Approve an action and its exact changes appear here, diff-style. Delete a checkpoint's items from their tabs to roll back." />}
  {state.changes.map((c) => (
- <div key={c.id} className="rounded-lg bg-slate-900/40 p-2.5">
- <div className="text-xs font-semibold text-slate-100">{c.summary}</div>
- <div className="text-[10px] text-slate-600">{fmtDate(c.at)}</div>
+ <div key={c.id} className="rounded-lg bg-[var(--bb-surface-2)] p-2.5">
+ <div className="text-xs font-semibold text-[var(--bb-text)]">{c.summary}</div>
+ <div className="text-[10px] text-[var(--bb-text-3)]">{fmtDate(c.at)}</div>
  <div className="mt-1.5 space-y-1">{c.added.map((a, i) => <div key={i} className="rounded bg-emerald-500/10 px-2 py-1 font-mono text-[11px] text-emerald-300">+ {a}</div>)}</div>
  </div>
  ))}
@@ -922,15 +922,15 @@ export default function BlackBoxApp() {
  <div>
  <SectionTitle>Shared browser preview</SectionTitle>
  <div className="mb-2 flex gap-1.5">
- <input value={browserUrl} onChange={(e) => setBrowserUrl(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") setBrowserSrc(browserUrl.startsWith("http") ? browserUrl : `https://${browserUrl}`); }} className="min-w-0 flex-1 rounded-lg bg-slate-900 px-2 py-1.5 text-xs outline-none" placeholder="https://…" />
- <button onClick={() => setBrowserSrc(browserUrl.startsWith("http") ? browserUrl : `https://${browserUrl}`)} className="rounded-lg bg-slate-800 px-2.5 text-xs hover:bg-slate-700">Go</button>
- <a href={browserSrc} target="_blank" rel="noreferrer" className="flex items-center rounded-lg bg-slate-800 px-2 text-xs hover:bg-slate-700" title="Open in new tab"><ExternalLink size={12} /></a>
+ <input value={browserUrl} onChange={(e) => setBrowserUrl(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") setBrowserSrc(browserUrl.startsWith("http") ? browserUrl : `https://${browserUrl}`); }} className="min-w-0 flex-1 rounded-lg bg-[var(--bb-surface-2)] px-2 py-1.5 text-xs outline-none" placeholder="https://…" />
+ <button onClick={() => setBrowserSrc(browserUrl.startsWith("http") ? browserUrl : `https://${browserUrl}`)} className="rounded-lg bg-[var(--bb-surface-3)] px-2.5 text-xs hover:bg-[var(--bb-surface-4)]">Go</button>
+ <a href={browserSrc} target="_blank" rel="noreferrer" className="flex items-center rounded-lg bg-[var(--bb-surface-3)] px-2 text-xs hover:bg-[var(--bb-surface-4)]" title="Open in new tab"><ExternalLink size={12} /></a>
  </div>
  <div className="overflow-hidden rounded-lg">
  <iframe title="BlackBox browser preview" src={browserSrc} className="h-[420px] w-full bg-white" sandbox="allow-scripts allow-same-origin allow-popups" />
  </div>
- <p className="mt-2 text-[11px] leading-relaxed text-slate-500">Some sites block embedding (X-Frame-Options) — use the open-in-new-tab button for those. Agents propose pages here; you always see exactly what they see.</p>
- <div className="mt-2 flex flex-wrap gap-1.5">{[["Example", "https://example.com"], ["Wikipedia", "https://en.wikipedia.org/wiki/Artificial_intelligence"], ["Hacker News", "https://news.ycombinator.com"]].map(([l, u]) => <button key={u} onClick={() => { setBrowserUrl(u); setBrowserSrc(u); }} className="rounded-full px-2 py-1 text-[11px] hover:bg-slate-900">{l}</button>)}</div>
+ <p className="mt-2 text-[11px] leading-relaxed text-[var(--bb-text-3)]">Some sites block embedding (X-Frame-Options) — use the open-in-new-tab button for those. Agents propose pages here; you always see exactly what they see.</p>
+ <div className="mt-2 flex flex-wrap gap-1.5">{[["Example", "https://example.com"], ["Wikipedia", "https://en.wikipedia.org/wiki/Artificial_intelligence"], ["Hacker News", "https://news.ycombinator.com"]].map(([l, u]) => <button key={u} onClick={() => { setBrowserUrl(u); setBrowserSrc(u); }} className="rounded-full px-2 py-1 text-[11px] hover:bg-[var(--bb-surface-4)]">{l}</button>)}</div>
  </div>
  )}
  {tab === "workspace" && <WorkspaceTab state={state} setState={setState} showToast={showToast} />}
@@ -939,18 +939,18 @@ export default function BlackBoxApp() {
  <div>
  <SectionTitle>Usage — tokens, threads, providers</SectionTitle>
  <div className="grid grid-cols-3 gap-2">
- {[["In", usage.inT], ["Out", usage.outT], ["Messages", usage.msgs]].map(([l, v]) => <div key={l as string} className="rounded-lg bg-slate-900/40 p-2.5 text-center"><div className="text-lg font-bold text-white">{v}</div><div className="text-[10px] uppercase tracking-wider text-slate-500">{l}</div></div>)}
+ {[["In", usage.inT], ["Out", usage.outT], ["Messages", usage.msgs]].map(([l, v]) => <div key={l as string} className="rounded-lg bg-[var(--bb-surface-2)] p-2.5 text-center"><div className="text-lg font-bold text-white">{v}</div><div className="text-[10px] uppercase tracking-wider text-[var(--bb-text-3)]">{l}</div></div>)}
  </div>
  <div className="mt-4 space-y-2">
  {usage.perThread.length === 0 && <Empty text="No usage yet." />}
  {usage.perThread.map((t, i) => (
  <div key={i}>
- <div className="flex justify-between text-[11px]"><span className="max-w-[180px] truncate text-slate-300">{t.title}</span><span className="text-slate-500">{t.tok} tok · {t.provider}</span></div>
- <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-800"><div className="h-full rounded-full bg-gradient-to-r from-blue-500 to-purple-500" style={{ width: `${usage.total ? Math.max(4, Math.round((t.tok / Math.max(1, usage.perThread.reduce((a, b) => Math.max(a, b.tok), 0))) * 100)) : 0}%` }} /></div>
+ <div className="flex justify-between text-[11px]"><span className="max-w-[180px] truncate text-[var(--bb-text-2)]">{t.title}</span><span className="text-[var(--bb-text-3)]">{t.tok} tok · {t.provider}</span></div>
+ <div className="mt-1 h-2 overflow-hidden rounded-full bg-[var(--bb-surface-3)]"><div className="h-full rounded-full bg-[var(--bb-accent)]" style={{ width: `${usage.total ? Math.max(4, Math.round((t.tok / Math.max(1, usage.perThread.reduce((a, b) => Math.max(a, b.tok), 0))) * 100)) : 0}%` }} /></div>
  </div>
  ))}
  </div>
- <p className="mt-4 text-[11px] leading-relaxed text-slate-500">Token counts are estimated locally (words × 1.33) for Demo threads and provider-reported/estimated for live ones. Demo mode costs $0 — always. Local Ollama costs your electricity, nothing else.</p>
+ <p className="mt-4 text-[11px] leading-relaxed text-[var(--bb-text-3)]">Token counts are estimated locally (words × 1.33) for Demo threads and provider-reported/estimated for live ones. Demo mode costs $0 — always. Local Ollama costs your electricity, nothing else.</p>
  </div>
  )}
  </div>
@@ -962,11 +962,11 @@ export default function BlackBoxApp() {
  {paletteOpen && (
  <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/70 pt-[12vh]" onClick={() => setPaletteOpen(false)}>
  <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-[#0d1117] shadow-2xl" onClick={(e) => e.stopPropagation()}>
- <div className="flex items-center gap-2 px-4 py-3"><Command size={16} className="text-purple-300" /><input autoFocus value={paletteQ} onChange={(e) => setPaletteQ(e.target.value)} placeholder="Jump to a thread, tab, plugin, action…" className="w-full bg-transparent text-sm outline-none placeholder:text-slate-600" /></div>
+ <div className="flex items-center gap-2 px-4 py-3"><Command size={16} className="text-[var(--bb-accent)]" /><input autoFocus value={paletteQ} onChange={(e) => setPaletteQ(e.target.value)} placeholder="Jump to a thread, tab, plugin, action…" className="w-full bg-transparent text-sm outline-none placeholder:text-[var(--bb-text-3)]" /></div>
  <div className="max-h-[50vh] overflow-y-auto p-2">
- {paletteItems.length === 0 && <div className="p-3 text-sm text-slate-500">Nothing matches.</div>}
+ {paletteItems.length === 0 && <div className="p-3 text-sm text-[var(--bb-text-3)]">Nothing matches.</div>}
  {paletteItems.slice(0, 14).map((item, i) => (
- <button key={i} onClick={() => { item.run(); setPaletteOpen(false); setPaletteQ(""); }} className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-800"><span>{item.label}</span><span className="text-[11px] text-slate-500">{item.hint}</span></button>
+ <button key={i} onClick={() => { item.run(); setPaletteOpen(false); setPaletteQ(""); }} className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm hover:bg-[var(--bb-surface-3)]"><span>{item.label}</span><span className="text-[11px] text-[var(--bb-text-3)]">{item.hint}</span></button>
  ))}
  </div>
  </div>
@@ -978,7 +978,7 @@ export default function BlackBoxApp() {
  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70" onClick={() => setShortcutsOpen(false)}>
  <div className="w-full max-w-sm rounded-2xl bg-[#0d1117] p-5" onClick={(e) => e.stopPropagation()}>
  <div className="mb-3 flex items-center justify-between"><h3 className="font-semibold text-white">Keyboard shortcuts</h3><button onClick={() => setShortcutsOpen(false)}><X size={16} /></button></div>
- {[["Ctrl/⌘ K", "Command palette"], ["Ctrl/⌘ N", "New thread"], ["Enter", "Send message"], ["Shift+Enter", "New line in composer"], ["Esc", "Close dialogs"]].map(([k, d]) => <div key={k} className="flex justify-between py-1.5 text-sm"><span className="rounded bg-slate-900 px-2 py-0.5 font-mono text-xs">{k}</span><span className="text-slate-400">{d}</span></div>)}
+ {[["Ctrl/⌘ K", "Command palette"], ["Ctrl/⌘ N", "New thread"], ["Enter", "Send message"], ["Shift+Enter", "New line in composer"], ["Esc", "Close dialogs"]].map(([k, d]) => <div key={k} className="flex justify-between py-1.5 text-sm"><span className="rounded bg-[var(--bb-surface-2)] px-2 py-0.5 font-mono text-xs">{k}</span><span className="text-[var(--bb-text-2)]">{d}</span></div>)}
  </div>
  </div>
  )}
@@ -989,7 +989,7 @@ export default function BlackBoxApp() {
  );
 }
 
-function Empty({ text }: { text: string }) { return <div className="rounded-lg p-3 text-xs leading-relaxed text-slate-500">{text}</div>; }
+function Empty({ text }: { text: string }) { return <div className="rounded-lg p-3 text-xs leading-relaxed text-[var(--bb-text-3)]">{text}</div>; }
 
 function ApprovalCard({ p, onDecide }: { p: ActionProposal; onDecide: (d: "approve" | "deny" | "edit", edited?: string) => void }) {
  const [editing, setEditing] = useState(false);
@@ -997,15 +997,15 @@ function ApprovalCard({ p, onDecide }: { p: ActionProposal; onDecide: (d: "appro
  return (
  <div className="ml-11 rounded-xl bg-amber-500/[0.06] p-3.5">
  <div className="flex items-center gap-2 text-sm font-semibold text-amber-200"><ShieldCheck size={15} /> Approval needed — {p.title}</div>
- {editing ? <textarea value={val} onChange={(e) => setVal(e.target.value)} rows={3} className="mt-2 w-full rounded-lg bg-slate-900 p-2 text-sm outline-none" /> :
- <div className="mt-1.5 text-sm leading-relaxed text-slate-300">{p.detail}</div>}
+ {editing ? <textarea value={val} onChange={(e) => setVal(e.target.value)} rows={3} className="mt-2 w-full rounded-lg bg-[var(--bb-surface-2)] p-2 text-sm outline-none" /> :
+ <div className="mt-1.5 text-sm leading-relaxed text-[var(--bb-text-2)]">{p.detail}</div>}
  <div className="mt-3 flex gap-2">
  {editing ? <button onClick={() => onDecide("edit", val)} className="sq-sm surface-3 px-3 py-1.5 text-xs font-bold">Approve edited</button> :
  <button onClick={() => onDecide("approve")} className="sq-sm surface-3 px-3 py-1.5 text-xs font-bold">Approve</button>}
- <button onClick={() => setEditing((v) => !v)} className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-medium">{editing ? "Cancel edit" : "Edit"}</button>
- <button onClick={() => onDecide("deny")} className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs font-medium text-red-300">Deny</button>
+ <button onClick={() => setEditing((v) => !v)} className="rounded-lg bg-[var(--bb-surface-3)] px-3 py-1.5 text-xs font-medium">{editing ? "Cancel edit" : "Edit"}</button>
+ <button onClick={() => onDecide("deny")} className="rounded-lg bg-[var(--bb-surface-3)] px-3 py-1.5 text-xs font-medium text-red-300">Deny</button>
  </div>
- <div className="mt-2 text-[11px] text-slate-500">Policy lives outside the prompt: the model can propose, only you can dispose. Denied actions are logged, never retried silently.</div>
+ <div className="mt-2 text-[11px] text-[var(--bb-text-3)]">Policy lives outside the prompt: the model can propose, only you can dispose. Denied actions are logged, never retried silently.</div>
  </div>
  );
 }
@@ -1020,14 +1020,14 @@ function VoiceDictate({ onText }: { onText: (t: string) => void }) {
  rec.onerror = () => setListening(false); rec.onend = () => setListening(false);
  setListening(true); rec.start();
  };
- return <button onClick={start} title="Dictate (Web Speech API)" className={`rounded-lg px-2 py-1.5 text-[11px] ${listening ? " bg-red-500/15 text-red-200" : " text-slate-300 hover:bg-slate-800"}`}><span className="flex items-center gap-1"><Mic size={12} />{listening ? "Listening…" : "Dictate"}</span></button>;
+ return <button onClick={start} title="Dictate (Web Speech API)" className={`rounded-lg px-2 py-1.5 text-[11px] ${listening ? " bg-red-500/15 text-red-200" : " text-[var(--bb-text-2)] hover:bg-[var(--bb-surface-3)]"}`}><span className="flex items-center gap-1"><Mic size={12} />{listening ? "Listening…" : "Dictate"}</span></button>;
 }
 
 function ViewShell({ title, sub, children }: { title: string; sub: string; children: React.ReactNode }) {
- return <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5"><div className="mx-auto max-w-3xl"><h2 className="text-xl font-bold text-white">{title}</h2><p className="mb-5 mt-1 text-sm text-slate-400">{sub}</p>{children}</div></div>;
+ return <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5"><div className="mx-auto max-w-3xl"><h2 className="text-xl font-bold text-white">{title}</h2><p className="mb-5 mt-1 text-sm text-[var(--bb-text-2)]">{sub}</p>{children}</div></div>;
 }
-const inputCls = "w-full rounded-lg bg-slate-900/70 px-3 py-2 text-sm outline-none placeholder:text-slate-600";
-const cardCls = "rounded-xl bg-slate-900/40 p-4";
+const inputCls = "w-full rounded-lg bg-[var(--bb-surface-2)]/70 px-3 py-2 text-sm outline-none placeholder:text-[var(--bb-text-3)]";
+const cardCls = "rounded-xl bg-[var(--bb-surface-2)] p-4";
 
 function PluginsView({ state, setState, setView, showToast, log, active }: any) {
  const viewFor: Record<string, View> = { "image-studio": "image", "voice-studio": "voice", "music-studio": "music", "prompt-library": "library", summarizer: "summarizer", translator: "translator" };
@@ -1038,9 +1038,9 @@ function PluginsView({ state, setState, setView, showToast, log, active }: any) 
  const on = state.enabledPlugins.includes(pl.id);
  return (
  <div key={pl.id} className={`${cardCls} lift`}>
- <div className="flex items-start justify-between gap-2"><div className="flex items-center gap-2.5"><span className="sq-sm flex h-9 w-9 items-center justify-center text-[15px]" style={{ background: ({ summarizer: "rgba(52,211,153,.15)", translator: "rgba(56,189,248,.15)", "image-studio": "rgba(251,113,133,.15)", "voice-studio": "rgba(34,211,238,.15)", "prompt-library": "rgba(251,191,36,.15)", "music-studio": "rgba(244,114,182,.15)" } as Record<string, string>)[pl.id] || "rgba(124,108,240,.16)" }}>{({ summarizer: "📄", translator: "🌐", "image-studio": "🖼", "voice-studio": "🎙", "prompt-library": "📚", "music-studio": "🎵" } as Record<string, string>)[pl.id] || "🧩"}</span><div className="text-sm font-semibold text-slate-100">{pl.name}</div></div>
- <button onClick={() => { setState((s: AppState) => ({ ...s, enabledPlugins: on ? s.enabledPlugins.filter((x: string) => x !== pl.id) : [...s.enabledPlugins, pl.id] })); if (active) log(active.id, `Plugin ${on ? "disabled" : "enabled"}: ${pl.name}`, "system"); showToast(`${pl.name} ${on ? "disabled" : "enabled"}`); }} className={`relative h-6 w-11 shrink-0 rounded-full transition ${on ? "bb-accent-bg" : "bg-slate-700"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${on ? "left-[22px]" : "left-0.5"}`} /></button></div>
- <p className="mt-1.5 text-xs leading-relaxed text-slate-400">{pl.description}</p>
+ <div className="flex items-start justify-between gap-2"><div className="flex items-center gap-2.5"><span className="sq-sm flex h-9 w-9 items-center justify-center text-[15px]" style={{ background: ({ summarizer: "rgba(52,211,153,.15)", translator: "rgba(56,189,248,.15)", "image-studio": "rgba(251,113,133,.15)", "voice-studio": "rgba(34,211,238,.15)", "prompt-library": "rgba(251,191,36,.15)", "music-studio": "rgba(244,114,182,.15)" } as Record<string, string>)[pl.id] || "rgba(124,108,240,.16)" }}>{({ summarizer: "📄", translator: "🌐", "image-studio": "🖼", "voice-studio": "🎙", "prompt-library": "📚", "music-studio": "🎵" } as Record<string, string>)[pl.id] || "🧩"}</span><div className="text-sm font-semibold text-[var(--bb-text)]">{pl.name}</div></div>
+ <button onClick={() => { setState((s: AppState) => ({ ...s, enabledPlugins: on ? s.enabledPlugins.filter((x: string) => x !== pl.id) : [...s.enabledPlugins, pl.id] })); if (active) log(active.id, `Plugin ${on ? "disabled" : "enabled"}: ${pl.name}`, "system"); showToast(`${pl.name} ${on ? "disabled" : "enabled"}`); }} className={`relative h-6 w-11 shrink-0 rounded-full transition ${on ? "bb-accent-bg" : "bg-[var(--bb-surface-4)]"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${on ? "left-[22px]" : "left-0.5"}`} /></button></div>
+ <p className="mt-1.5 text-xs leading-relaxed text-[var(--bb-text-2)]">{pl.description}</p>
  <button disabled={!on} onClick={() => setView(viewFor[pl.id] || "chat")} className="surface-3 sq-sm mt-3 px-3 py-1.5 text-xs font-bold disabled:opacity-40">Open {pl.name}</button>
  </div>
  );
@@ -1066,11 +1066,11 @@ function SchedulesView({ state, setState, runTask, newThread, showToast }: any) 
  <div className="space-y-2">
  <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title (e.g. Morning agent brief)" className={inputCls} />
  <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={3} placeholder="Prompt to run (e.g. Summarize yesterday's threads and list today's priorities)" className={inputCls} />
- <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400">
- <label>Every <input type="number" min={1} value={intervalMin} onChange={(e) => setIntervalMin(Math.max(1, Number(e.target.value)))} className="w-20 rounded bg-slate-900 px-2 py-1" /> minutes</label>
+ <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--bb-text-2)]">
+ <label>Every <input type="number" min={1} value={intervalMin} onChange={(e) => setIntervalMin(Math.max(1, Number(e.target.value)))} className="w-20 rounded bg-[var(--bb-surface-2)] px-2 py-1" /> minutes</label>
  <span>or daily at</span>
- <input type="time" value={dailyTime} onChange={(e) => setDailyTime(e.target.value)} className="rounded bg-slate-900 px-2 py-1" />
- {dailyTime && <span className="text-slate-500">(daily time sets a 24h interval; first run in 24h or use Run now)</span>}
+ <input type="time" value={dailyTime} onChange={(e) => setDailyTime(e.target.value)} className="rounded bg-[var(--bb-surface-2)] px-2 py-1" />
+ {dailyTime && <span className="text-[var(--bb-text-3)]">(daily time sets a 24h interval; first run in 24h or use Run now)</span>}
  <button onClick={create} disabled={!prompt.trim()} className="bb-accent-bg sq-sm ml-auto px-3.5 py-2 text-xs font-bold disabled:opacity-40">Create schedule</button>
  </div>
  </div>
@@ -1080,17 +1080,17 @@ function SchedulesView({ state, setState, runTask, newThread, showToast }: any) 
  {state.tasks.map((t: ScheduledTask) => (
  <div key={t.id} className={`${cardCls} flex flex-wrap items-center gap-3`}>
  <div className="min-w-[220px] flex-1">
- <div className="flex items-center gap-2 text-sm font-semibold text-slate-100"><CalendarClock size={14} className="text-cyan-300" />{t.title}<span className={`rounded px-1.5 py-0.5 text-[10px] ${t.enabled ? "bg-emerald-500/15 text-emerald-300" : "bg-slate-700/40 text-slate-400"}`}>{t.enabled ? "Active" : "Paused"}</span></div>
- <div className="mt-0.5 line-clamp-1 text-xs text-slate-500">{t.prompt}</div>
- <div className="mt-0.5 text-[11px] text-slate-600">Every {t.intervalMin} min · {t.runs} run(s){t.lastRun ? ` · last ${fmtDate(t.lastRun)}` : ""}{t.nextRun && t.enabled ? ` · next ${fmtDate(t.nextRun)}` : ""}</div>
+ <div className="flex items-center gap-2 text-sm font-semibold text-[var(--bb-text)]"><CalendarClock size={14} className="text-cyan-300" />{t.title}<span className={`rounded px-1.5 py-0.5 text-[10px] ${t.enabled ? "bg-emerald-500/15 text-emerald-300" : "bg-[var(--bb-surface-4)]/40 text-[var(--bb-text-2)]"}`}>{t.enabled ? "Active" : "Paused"}</span></div>
+ <div className="mt-0.5 line-clamp-1 text-xs text-[var(--bb-text-3)]">{t.prompt}</div>
+ <div className="mt-0.5 text-[11px] text-[var(--bb-text-3)]">Every {t.intervalMin} min · {t.runs} run(s){t.lastRun ? ` · last ${fmtDate(t.lastRun)}` : ""}{t.nextRun && t.enabled ? ` · next ${fmtDate(t.nextRun)}` : ""}</div>
  </div>
- <button onClick={() => runTask(t)} className="flex items-center gap-1 rounded-lg bg-slate-800 px-3 py-1.5 text-xs hover:bg-slate-700"><Play size={12} /> Run now</button>
- <button onClick={() => setState((s: AppState) => ({ ...s, tasks: s.tasks.map((x: ScheduledTask) => x.id === t.id ? { ...x, enabled: !x.enabled, nextRun: Date.now() + x.intervalMin * 60_000 } : x) }))} className="flex items-center gap-1 rounded-lg bg-slate-800 px-3 py-1.5 text-xs hover:bg-slate-700">{t.enabled ? <><Pause size={12} /> Pause</> : <><Play size={12} /> Resume</>}</button>
- <button onClick={() => setState((s: AppState) => ({ ...s, tasks: s.tasks.filter((x: ScheduledTask) => x.id !== t.id) }))} className="rounded-lg bg-slate-800 px-2.5 py-1.5 text-xs text-red-300 hover:bg-slate-700"><Trash2 size={12} /></button>
+ <button onClick={() => runTask(t)} className="flex items-center gap-1 rounded-lg bg-[var(--bb-surface-3)] px-3 py-1.5 text-xs hover:bg-[var(--bb-surface-4)]"><Play size={12} /> Run now</button>
+ <button onClick={() => setState((s: AppState) => ({ ...s, tasks: s.tasks.map((x: ScheduledTask) => x.id === t.id ? { ...x, enabled: !x.enabled, nextRun: Date.now() + x.intervalMin * 60_000 } : x) }))} className="flex items-center gap-1 rounded-lg bg-[var(--bb-surface-3)] px-3 py-1.5 text-xs hover:bg-[var(--bb-surface-4)]">{t.enabled ? <><Pause size={12} /> Pause</> : <><Play size={12} /> Resume</>}</button>
+ <button onClick={() => setState((s: AppState) => ({ ...s, tasks: s.tasks.filter((x: ScheduledTask) => x.id !== t.id) }))} className="rounded-lg bg-[var(--bb-surface-3)] px-2.5 py-1.5 text-xs text-red-300 hover:bg-[var(--bb-surface-4)]"><Trash2 size={12} /></button>
  </div>
  ))}
  </div>
- {!state.activeId && <button onClick={() => newThread()} className="mt-3 text-xs text-purple-300 underline">Create a thread first so runs have somewhere to land</button>}
+ {!state.activeId && <button onClick={() => newThread()} className="mt-3 text-xs text-[var(--bb-accent)] underline">Create a thread first so runs have somewhere to land</button>}
  </ViewShell>
  );
 }
@@ -1124,14 +1124,14 @@ function ImageStudio({ state, showToast, setState }: any) {
  setImg(url); showToast("Image generated by your endpoint");
  } catch (e) { setErr(`Generation failed: ${(e as Error).message}. The prompt below is ready to use anywhere.`); } finally { setBusy(false); }
  };
- const field = (k: keyof typeof f, label: string) => <label key={k} className="block"><span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">{label}</span><input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} className={inputCls} /></label>;
+ const field = (k: keyof typeof f, label: string) => <label key={k} className="block"><span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[var(--bb-text-3)]">{label}</span><input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} className={inputCls} /></label>;
  return (
  <ViewShell title="Image Prompt Studio" sub="Build a production prompt field by field. Generation calls YOUR OpenAI-compatible /images/generations endpoint if configured — otherwise the finished prompt is the (honest) output.">
  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{(["subject", "style", "lighting", "lens", "mood", "extras"] as const).map((k) => field(k, k))}</div>
- <div className={`${cardCls} mt-4`}><div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Finished prompt</div><div className="whitespace-pre-wrap text-sm leading-relaxed text-slate-200">{prompt}</div>
- <div className="mt-3 flex gap-2"><button onClick={() => { navigator.clipboard?.writeText(prompt); showToast("Prompt copied"); }} className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs hover:bg-slate-700">Copy prompt</button>
- <button onClick={generate} disabled={busy} className="rounded-lg bg-gradient-to-r from-blue-600 to-purple-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{busy ? "Generating…" : "Generate with my endpoint"}</button>
- <button onClick={() => setState((s: AppState) => ({ ...s, notes: [{ id: uid(), title: `Image prompt — ${f.subject.slice(0, 30)}`, body: prompt, at: Date.now(), updatedAt: Date.now() }, ...s.notes] }))} className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs hover:bg-slate-700">Save to Workspace</button></div>
+ <div className={`${cardCls} mt-4`}><div className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-[var(--bb-text-3)]">Finished prompt</div><div className="whitespace-pre-wrap text-sm leading-relaxed text-[var(--bb-text)]">{prompt}</div>
+ <div className="mt-3 flex gap-2"><button onClick={() => { navigator.clipboard?.writeText(prompt); showToast("Prompt copied"); }} className="rounded-lg bg-[var(--bb-surface-3)] px-3 py-1.5 text-xs hover:bg-[var(--bb-surface-4)]">Copy prompt</button>
+ <button onClick={generate} disabled={busy} className="rounded-lg bg-[var(--bb-accent)] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">{busy ? "Generating…" : "Generate with my endpoint"}</button>
+ <button onClick={() => setState((s: AppState) => ({ ...s, notes: [{ id: uid(), title: `Image prompt — ${f.subject.slice(0, 30)}`, body: prompt, at: Date.now(), updatedAt: Date.now() }, ...s.notes] }))} className="rounded-lg bg-[var(--bb-surface-3)] px-3 py-1.5 text-xs hover:bg-[var(--bb-surface-4)]">Save to Workspace</button></div>
  {err && <div className="mt-2 text-xs text-amber-300">{err}</div>}
  {img && <img src={img} alt="Generated by your configured endpoint" className="mt-3 w-full rounded-lg" />}
  </div>
@@ -1142,13 +1142,13 @@ function ImageStudio({ state, showToast, setState }: any) {
 function MusicStudio({ setState, showToast }: any) {
  const [f, setF] = useState({ idea: "Running models locally at 2am while the city sleeps", genre: "Alt-pop / electronic", mood: "Wistful but driving", tempo: "104", keySig: "A minor", vocal: "Close-mic, intimate" });
  const blueprint = buildSongBlueprint(f);
- const field = (k: keyof typeof f, label: string) => <label key={k} className="block"><span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-500">{label}</span><input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} className={inputCls} /></label>;
+ const field = (k: keyof typeof f, label: string) => <label key={k} className="block"><span className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-[var(--bb-text-3)]">{label}</span><input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} className={inputCls} /></label>;
  return (
  <ViewShell title="Music Studio — prompt to structure" sub="Honest by design: BlackBox v1 does not synthesize audio in the browser. It builds the complete song blueprint + generation prompt that music models (and humans) actually need.">
  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{(["idea", "genre", "mood", "tempo", "keySig", "vocal"] as const).map((k) => field(k, k === "keySig" ? "Key" : k))}</div>
  <div className={`${cardCls} mt-4`}><Markdown text={blueprint} />
- <div className="mt-3 flex gap-2"><button onClick={() => { navigator.clipboard?.writeText(blueprint); showToast("Blueprint copied"); }} className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs hover:bg-slate-700">Copy blueprint</button>
- <button onClick={() => { setState((s: AppState) => ({ ...s, notes: [{ id: uid(), title: `Song — ${f.idea.slice(0, 34)}`, body: blueprint, at: Date.now(), updatedAt: Date.now() }, ...s.notes] })); showToast("Saved to Workspace"); }} className="rounded-lg bg-gradient-to-r from-blue-600 to-purple-600 px-3 py-1.5 text-xs font-semibold text-white">Save to Workspace</button></div>
+ <div className="mt-3 flex gap-2"><button onClick={() => { navigator.clipboard?.writeText(blueprint); showToast("Blueprint copied"); }} className="rounded-lg bg-[var(--bb-surface-3)] px-3 py-1.5 text-xs hover:bg-[var(--bb-surface-4)]">Copy blueprint</button>
+ <button onClick={() => { setState((s: AppState) => ({ ...s, notes: [{ id: uid(), title: `Song — ${f.idea.slice(0, 34)}`, body: blueprint, at: Date.now(), updatedAt: Date.now() }, ...s.notes] })); showToast("Saved to Workspace"); }} className="rounded-lg bg-[var(--bb-accent)] px-3 py-1.5 text-xs font-semibold text-white">Save to Workspace</button></div>
  </div>
  </ViewShell>
  );
@@ -1166,9 +1166,9 @@ function VoiceStudio({ messages, onUseText }: any) {
  <div className="mt-4 mb-2 text-sm font-semibold text-white">Read something aloud</div>
  <textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} className={inputCls} />
  <div className="mt-2 flex gap-2">
- <button onClick={() => speak(text)} className="flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-blue-600 to-purple-600 px-3 py-1.5 text-xs font-semibold text-white"><Volume2 size={13} /> Speak it</button>
- <button onClick={() => window.speechSynthesis?.cancel()} className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs hover:bg-slate-700">Stop</button>
- {lastAssistant && <button onClick={() => speak(lastAssistant.content)} className="rounded-lg bg-slate-800 px-3 py-1.5 text-xs hover:bg-slate-700">Read last reply</button>}
+ <button onClick={() => speak(text)} className="flex items-center gap-1.5 rounded-lg bg-[var(--bb-accent)] px-3 py-1.5 text-xs font-semibold text-white"><Volume2 size={13} /> Speak it</button>
+ <button onClick={() => window.speechSynthesis?.cancel()} className="rounded-lg bg-[var(--bb-surface-3)] px-3 py-1.5 text-xs hover:bg-[var(--bb-surface-4)]">Stop</button>
+ {lastAssistant && <button onClick={() => speak(lastAssistant.content)} className="rounded-lg bg-[var(--bb-surface-3)] px-3 py-1.5 text-xs hover:bg-[var(--bb-surface-4)]">Read last reply</button>}
  </div>
  </div>
  </ViewShell>
@@ -1183,8 +1183,8 @@ function LibraryView({ onPick }: any) {
  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
  {PROMPT_LIBRARY.filter((p) => (p.title + p.prompt + p.tag).toLowerCase().includes(q.toLowerCase())).map((p) => (
  <button key={p.title} onClick={() => onPick(p.prompt)} className={`${cardCls} text-left`}>
- <div className="flex items-center justify-between"><span className="text-sm font-semibold text-slate-100">{p.title}</span><span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-400">{p.tag}</span></div>
- <div className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-400">{p.prompt}</div>
+ <div className="flex items-center justify-between"><span className="text-sm font-semibold text-[var(--bb-text)]">{p.title}</span><span className="rounded bg-[var(--bb-surface-3)] px-1.5 py-0.5 text-[10px] text-[var(--bb-text-2)]">{p.tag}</span></div>
+ <div className="mt-1 line-clamp-2 text-xs leading-relaxed text-[var(--bb-text-2)]">{p.prompt}</div>
  </button>
  ))}
  </div>
@@ -1198,8 +1198,8 @@ function SummarizerView({ setState, showToast }: any) {
  <ViewShell title="Web Summarizer" sub="Extractive summarization that runs 100% locally (sentence scoring — no model call). Paste an article or notes; for web pages, copy the page text in (browser CORS blocks silent scraping, and BlackBox won't pretend otherwise).">
  <textarea value={text} onChange={(e) => setText(e.target.value)} rows={9} placeholder="Paste at least a few sentences…" className={inputCls} />
  <div className="mt-2 flex gap-2">
- <button onClick={() => setOut(summarizeText(text, 3))} disabled={text.trim().length < 80} className="rounded-lg bg-gradient-to-r from-blue-600 to-purple-600 px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-40">Summarize locally</button>
- {out && <button onClick={() => { setState((s: AppState) => ({ ...s, notes: [{ id: uid(), title: `Summary — ${new Date().toLocaleDateString()}`, body: out, at: Date.now(), updatedAt: Date.now() }, ...s.notes] })); showToast("Summary saved to Workspace"); }} className="rounded-lg bg-slate-800 px-3 py-2 text-xs hover:bg-slate-700">Save summary to Workspace</button>}
+ <button onClick={() => setOut(summarizeText(text, 3))} disabled={text.trim().length < 80} className="rounded-lg bg-[var(--bb-accent)] px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-40">Summarize locally</button>
+ {out && <button onClick={() => { setState((s: AppState) => ({ ...s, notes: [{ id: uid(), title: `Summary — ${new Date().toLocaleDateString()}`, body: out, at: Date.now(), updatedAt: Date.now() }, ...s.notes] })); showToast("Summary saved to Workspace"); }} className="rounded-lg bg-[var(--bb-surface-3)] px-3 py-2 text-xs hover:bg-[var(--bb-surface-4)]">Save summary to Workspace</button>}
  </div>
  {out && <div className={`${cardCls} mt-3`}><Markdown text={out} /></div>}
  </ViewShell>
@@ -1213,9 +1213,9 @@ function TranslatorView({ sendToThread }: any) {
  <ViewShell title="Translator" sub="Translation uses your connected model for quality — this button phrases the job perfectly and drops it into a thread. (Offline demo replies will explain the text and give key vocabulary.)">
  <textarea value={text} onChange={(e) => setText(e.target.value)} rows={5} placeholder="Text to translate…" className={inputCls} />
  <div className="mt-2 flex items-center gap-2">
- <span className="text-xs text-slate-400">Translate to</span>
+ <span className="text-xs text-[var(--bb-text-2)]">Translate to</span>
  <Dropdown ariaLabel="Target language" className="w-36" value={to} onChange={setTo} options={langs.map((l) => ({ value: l, label: l }))} />
- <button disabled={!text.trim()} onClick={() => sendToThread(`Translate the following into ${to}. Give only the translation, then one line on any idiom you had to adapt:\n\n${text}`)} className="ml-auto flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-blue-600 to-purple-600 px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-40"><Languages size={13} /> Translate in a thread</button>
+ <button disabled={!text.trim()} onClick={() => sendToThread(`Translate the following into ${to}. Give only the translation, then one line on any idiom you had to adapt:\n\n${text}`)} className="ml-auto flex items-center gap-1.5 rounded-lg bg-[var(--bb-accent)] px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-40"><Languages size={13} /> Translate in a thread</button>
  </div>
  </ViewShell>
  );
@@ -1225,20 +1225,20 @@ function WorkspaceTab({ state, setState, showToast }: any) {
  const [title, setTitle] = useState(""); const [body, setBody] = useState(""); const [editing, setEditing] = useState<string | null>(null);
  return (
  <div>
- <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">Workspace — the agent&apos;s own files</div>
+ <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--bb-text-3)]">Workspace — the agent&apos;s own files</div>
  <div className="mb-3 space-y-2 rounded-lg p-2.5">
  <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="New note title" className={inputCls} />
  <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} placeholder="Note body (markdown ok)" className={inputCls} />
- <button onClick={() => { if (!title.trim() && !body.trim()) return; if (editing) { setState((s: AppState) => ({ ...s, notes: s.notes.map((n: NoteItem) => n.id === editing ? { ...n, title: title || n.title, body, updatedAt: Date.now() } : n) })); setEditing(null); } else setState((s: AppState) => ({ ...s, notes: [{ id: uid(), title: title || "Untitled note", body, at: Date.now(), updatedAt: Date.now() }, ...s.notes] })); setTitle(""); setBody(""); showToast("Note saved"); }} className="flex items-center gap-1 rounded-lg bg-slate-800 px-3 py-1.5 text-xs hover:bg-slate-700"><Save size={12} />{editing ? "Save changes" : "Create note"}</button>
+ <button onClick={() => { if (!title.trim() && !body.trim()) return; if (editing) { setState((s: AppState) => ({ ...s, notes: s.notes.map((n: NoteItem) => n.id === editing ? { ...n, title: title || n.title, body, updatedAt: Date.now() } : n) })); setEditing(null); } else setState((s: AppState) => ({ ...s, notes: [{ id: uid(), title: title || "Untitled note", body, at: Date.now(), updatedAt: Date.now() }, ...s.notes] })); setTitle(""); setBody(""); showToast("Note saved"); }} className="flex items-center gap-1 rounded-lg bg-[var(--bb-surface-3)] px-3 py-1.5 text-xs hover:bg-[var(--bb-surface-4)]"><Save size={12} />{editing ? "Save changes" : "Create note"}</button>
  </div>
  {state.notes.length === 0 && <Empty text="No files yet. Notes, summaries, image prompts and song blueprints the agent creates all live here — visible and deletable." />}
  <div className="space-y-2">
  {state.notes.map((n: NoteItem) => (
- <div key={n.id} className="rounded-lg bg-slate-900/40 p-2.5">
- <div className="flex items-center justify-between gap-2"><span className="truncate text-xs font-semibold text-slate-100">{n.title}</span>
- <span className="flex shrink-0 gap-1"><button onClick={() => { setEditing(n.id); setTitle(n.title); setBody(n.body); }} className="text-[11px] text-purple-300 hover:underline">Edit</button><button onClick={() => setState((s: AppState) => ({ ...s, notes: s.notes.filter((x: NoteItem) => x.id !== n.id) }))} className="text-slate-500 hover:text-red-400"><Trash2 size={12} /></button></span></div>
- <div className="mt-1 line-clamp-3 whitespace-pre-wrap text-[11px] leading-relaxed text-slate-400">{n.body}</div>
- <div className="mt-1 text-[10px] text-slate-600">{fmtDate(n.updatedAt)}</div>
+ <div key={n.id} className="rounded-lg bg-[var(--bb-surface-2)] p-2.5">
+ <div className="flex items-center justify-between gap-2"><span className="truncate text-xs font-semibold text-[var(--bb-text)]">{n.title}</span>
+ <span className="flex shrink-0 gap-1"><button onClick={() => { setEditing(n.id); setTitle(n.title); setBody(n.body); }} className="text-[11px] text-[var(--bb-accent)] hover:underline">Edit</button><button onClick={() => setState((s: AppState) => ({ ...s, notes: s.notes.filter((x: NoteItem) => x.id !== n.id) }))} className="text-[var(--bb-text-3)] hover:text-red-400"><Trash2 size={12} /></button></span></div>
+ <div className="mt-1 line-clamp-3 whitespace-pre-wrap text-[11px] leading-relaxed text-[var(--bb-text-2)]">{n.body}</div>
+ <div className="mt-1 text-[10px] text-[var(--bb-text-3)]">{fmtDate(n.updatedAt)}</div>
  </div>
  ))}
  </div>
@@ -1250,23 +1250,23 @@ function MemoryTab({ state, setState, showToast }: any) {
  const [draft, setDraft] = useState(""); const [editId, setEditId] = useState<string | null>(null); const [editVal, setEditVal] = useState("");
  return (
  <div>
- <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">Memory — everything the agent knows</div>
- <p className="mb-3 text-[11px] leading-relaxed text-slate-500">No hidden profile. If it is not on this list, BlackBox does not “remember” it. Edit or delete anything, any time.</p>
+ <div className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--bb-text-3)]">Memory — everything the agent knows</div>
+ <p className="mb-3 text-[11px] leading-relaxed text-[var(--bb-text-3)]">No hidden profile. If it is not on this list, BlackBox does not “remember” it. Edit or delete anything, any time.</p>
  <div className="mb-3 flex gap-1.5">
- <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Add a memory manually…" className="min-w-0 flex-1 rounded-lg bg-slate-900 px-2 py-1.5 text-xs outline-none" />
- <button onClick={() => { if (!draft.trim()) return; setState((s: AppState) => ({ ...s, memories: [{ id: uid(), text: draft.trim(), source: "Added manually", at: Date.now() }, ...s.memories] })); setDraft(""); showToast("Memory saved"); }} className="rounded-lg bg-slate-800 px-2.5 text-xs hover:bg-slate-700">Add</button>
+ <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="Add a memory manually…" className="min-w-0 flex-1 rounded-lg bg-[var(--bb-surface-2)] px-2 py-1.5 text-xs outline-none" />
+ <button onClick={() => { if (!draft.trim()) return; setState((s: AppState) => ({ ...s, memories: [{ id: uid(), text: draft.trim(), source: "Added manually", at: Date.now() }, ...s.memories] })); setDraft(""); showToast("Memory saved"); }} className="rounded-lg bg-[var(--bb-surface-3)] px-2.5 text-xs hover:bg-[var(--bb-surface-4)]">Add</button>
  </div>
  {state.memories.length === 0 && <Empty text="No memories yet. Say “remember that …” in a thread and approve the card." />}
  <div className="space-y-2">
  {state.memories.map((m: MemoryItem) => (
- <div key={m.id} className="rounded-lg bg-slate-900/40 p-2.5">
+ <div key={m.id} className="rounded-lg bg-[var(--bb-surface-2)] p-2.5">
  {editId === m.id ? <>
- <textarea value={editVal} onChange={(e) => setEditVal(e.target.value)} rows={2} className="w-full rounded bg-slate-900 p-1.5 text-xs outline-none" />
+ <textarea value={editVal} onChange={(e) => setEditVal(e.target.value)} rows={2} className="w-full rounded bg-[var(--bb-surface-2)] p-1.5 text-xs outline-none" />
  <button onClick={() => { setState((s: AppState) => ({ ...s, memories: s.memories.map((x: MemoryItem) => x.id === m.id ? { ...x, text: editVal } : x) })); setEditId(null); }} className="mt-1 rounded bg-emerald-600 px-2 py-1 text-[11px] text-white">Save</button>
  </> : <>
- <div className="text-xs leading-relaxed text-slate-200">{m.text}</div>
- <div className="mt-1 flex items-center justify-between text-[10px] text-slate-600"><span>{m.source} · {fmtDate(m.at)}</span>
- <span className="flex gap-2"><button onClick={() => { setEditId(m.id); setEditVal(m.text); }} className="text-purple-300 hover:underline">Edit</button><button onClick={() => setState((s: AppState) => ({ ...s, memories: s.memories.filter((x: MemoryItem) => x.id !== m.id) }))} className="hover:text-red-400">Delete</button></span></div>
+ <div className="text-xs leading-relaxed text-[var(--bb-text)]">{m.text}</div>
+ <div className="mt-1 flex items-center justify-between text-[10px] text-[var(--bb-text-3)]"><span>{m.source} · {fmtDate(m.at)}</span>
+ <span className="flex gap-2"><button onClick={() => { setEditId(m.id); setEditVal(m.text); }} className="text-[var(--bb-accent)] hover:underline">Edit</button><button onClick={() => setState((s: AppState) => ({ ...s, memories: s.memories.filter((x: MemoryItem) => x.id !== m.id) }))} className="hover:text-red-400">Delete</button></span></div>
  </>}
  </div>
  ))}

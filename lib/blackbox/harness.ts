@@ -120,6 +120,49 @@ export const BUILTIN_BOX: BoxDef = {
   capabilities: ["demo", "vault-keys", "web-speech"],
 };
 
+/** A preset for creating an endpoint Box — a starting point the user can
+ *  point at a local runtime they actually run. A preset is configuration
+ *  only: it does not claim the endpoint is reachable or connected. */
+export interface BoxPreset {
+  id: string; name: string; kind: "endpoint"; defaultUrl: string;
+  urlHint: string; note: string; capabilities: string[];
+}
+export const BOX_PRESETS: BoxPreset[] = [
+  {
+    id: "ollama", name: "Ollama", kind: "endpoint",
+    defaultUrl: "http://localhost:11434",
+    urlHint: "http://localhost:11434 — Ollama's default local address",
+    note: "Local Ollama server — serves local models over its own API.",
+    capabilities: ["ollama", "local-models"],
+  },
+  {
+    id: "rift", name: "Rift", kind: "endpoint",
+    defaultUrl: "",
+    urlHint: "http://localhost:<port> — the endpoint your Rift server exposes",
+    note: "Rift — Adam's local inference runtime (hartmantexas/rift): Rust/Metal speculative decoding with bit-exact verify.",
+    capabilities: ["openai-compatible", "speculative-decoding"],
+  },
+  {
+    id: "agent-server", name: "Agent server", kind: "endpoint",
+    defaultUrl: "http://localhost:3000",
+    urlHint: "http://localhost:3000 — the address your local agent server listens on",
+    note: "A generic local agent/CLI endpoint you run yourself — the subscription path: a signed-in local agent (e.g. your own CLI login) exposed as a local server.",
+    capabilities: ["openai-compatible"],
+  },
+];
+
+/** Build an endpoint BoxDef from a preset, with the user's URL (trimmed). */
+export function boxFromPreset(preset: BoxPreset, url: string, name?: string): BoxDef {
+  return {
+    id: uid(),
+    name: name?.trim() || preset.name,
+    kind: "endpoint",
+    url: url.trim(),
+    note: preset.note,
+    capabilities: [...preset.capabilities],
+  };
+}
+
 export interface AgentProfile {
   id: string; name: string; role: string; emoji: string;
   provider: ProviderId; model: string; mode: "plan" | "ask" | "auto";

@@ -16,6 +16,17 @@ import { DocContent } from "@/components/docs/doc-content";
 import { PageTransition } from "@/components/ui/page-transition";
 import { docCategories, getDocBySlug, getAdjacentDocs, getAllDocSlugs } from "@/lib/docs";
 import { DocSearch } from "@/components/docs/doc-search";
+import { AGENT_TINTS, type AgentTint } from "@/lib/blackbox/harness";
+
+/** Category colour names in lib/docs.ts → the v4 card-system tints in lib.
+ *  Tints live on the icon tile only; actions keep the one accent. */
+const CATEGORY_TINT: Record<string, AgentTint> = {
+  blue: "sky",
+  purple: "violet",
+  cyan: "cyan",
+  amber: "amber",
+  green: "emerald",
+};
 
 // Required for the static export (output: "export"): pre-render the docs
 // index (/docs, empty slug) plus every doc slug defined in lib/docs.ts.
@@ -50,33 +61,40 @@ export default function DocsPage({ params }: { params: { slug?: string[] } }) {
       <PageTransition>
         <div className="container mx-auto px-4" style={{ paddingTop: "var(--space-8)", paddingBottom: "var(--space-8)" }}>
           <div className="max-w-6xl mx-auto">
-            <div className="grid grid-cols-12 gap-8">
+            <div className="grid grid-cols-12" style={{ gap: "var(--space-5)" }}>
               {/* Sidebar */}
               <div className="col-span-12 md:col-span-3">
-                <div className="sticky top-24 space-y-6">
+                <div className="sticky top-24" style={{ display: "flex", flexDirection: "column", gap: "var(--space-4)" }}>
                   <DocSearch compact />
 
-                  <div className="space-y-6">
+                  <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-5)" }}>
                     {docCategories.map((category, index) => (
-                      <div key={index} className="space-y-2">
-                        <h3 className="font-medium text-sm uppercase tracking-wider text-muted-foreground">{category.title}</h3>
-                        <ul className="space-y-1">
-                          {category.sections.map((section, i) => (
-                            <li key={i}>
-                              <Link
-                                href={`/docs/${section.slug}`}
-                                className={`text-sm ${
-                                  slug === section.slug
-                                    ? "text-purple-400 font-medium"
-                                    : "text-muted-foreground hover:text-foreground"
-                                } transition-colors block py-1 px-2 rounded-md ${
-                                  slug === section.slug ? "bg-purple-500/10" : ""
-                                }`}
-                              >
-                                {section.title}
-                              </Link>
-                            </li>
-                          ))}
+                      <div key={index} style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
+                        <h3 style={{ fontSize: 12, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--color-ink-muted)", margin: 0 }}>{category.title}</h3>
+                        <ul style={{ display: "flex", flexDirection: "column", gap: "var(--space-1)", listStyle: "none", margin: 0, padding: 0 }}>
+                          {category.sections.map((section, i) => {
+                            const active = slug === section.slug;
+                            return (
+                              <li key={i}>
+                                <Link
+                                  href={`/docs/${section.slug}`}
+                                  className="bb-doc-hover"
+                                  style={{
+                                    display: "block",
+                                    fontSize: 14,
+                                    textDecoration: "none",
+                                    padding: "var(--space-1) var(--space-2)",
+                                    borderRadius: "var(--radius-sm)",
+                                    color: active ? "var(--color-accent)" : "var(--color-ink-muted)",
+                                    fontWeight: active ? 600 : 400,
+                                    background: active ? "color-mix(in srgb, var(--color-accent) 10%, transparent)" : undefined,
+                                  }}
+                                >
+                                  {section.title}
+                                </Link>
+                              </li>
+                            );
+                          })}
                         </ul>
                       </div>
                     ))}
@@ -88,56 +106,59 @@ export default function DocsPage({ params }: { params: { slug?: string[] } }) {
               <div className="col-span-12 md:col-span-9">
                 {!slug ? (
                   <>
-                    <div className="text-center mb-16">
+                    <div style={{ textAlign: "center", marginBottom: "var(--space-7)" }}>
                       <h1 style={{ fontSize: 44, fontWeight: 300, letterSpacing: "-0.02em", color: "var(--color-ink)", marginBottom: "var(--space-3)" }}>
                         Documentation
                       </h1>
-                      <p className="text-xl text-muted-foreground">
+                      <p style={{ fontSize: 20, color: "var(--color-ink-muted)", margin: 0 }}>
                         Everything you need to build with BlackBox.
                       </p>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3" style={{ gap: "var(--space-4)" }}>
                       {docCategories.map((category, index) => {
                         const iconMap = { Book, Code, Puzzle, Zap, GraduationCap };
                         const IconComponent =
                           iconMap[category.icon as keyof typeof iconMap];
+                        const tint = AGENT_TINTS[CATEGORY_TINT[category.color] ?? "violet"];
 
                         return (
                           <div
                             key={index}
-                            className={`bg-card/50 border border-border/50 rounded-xl p-8 hover:border-${category.color}-500/50 hover:shadow-[0_0_30px_rgba(139,92,246,0.2)] transition-all duration-300`}
+                            className="lift"
+                            style={{ background: "var(--color-surface)", borderRadius: "var(--radius-lg)", padding: "var(--space-5)", boxShadow: "var(--shadow-card)", display: "flex", flexDirection: "column" }}
                           >
                             <div
-                              className={`bg-${category.color}-500/10 text-${category.color}-400 w-12 h-12 rounded-lg flex items-center justify-center mb-6`}
+                              style={{ background: tint.bg, color: tint.fg, width: 48, height: 48, borderRadius: "var(--radius-md)", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: "var(--space-4)" }}
                             >
-                              {IconComponent && <IconComponent className="w-6 h-6" />}
+                              {IconComponent && <IconComponent size={24} />}
                             </div>
-                            <h3 className="text-xl font-semibold mb-2">
+                            <h3 style={{ fontSize: 20, fontWeight: 700, color: "var(--color-ink)", margin: "0 0 var(--space-2)" }}>
                               {category.title}
                             </h3>
-                            <p className="text-muted-foreground mb-6">
+                            <p style={{ fontSize: 14.5, lineHeight: 1.65, color: "var(--color-ink-muted)", margin: "0 0 var(--space-4)" }}>
                               {category.description}
                             </p>
-                            <ul className="space-y-2 mb-6">
+                            <ul style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)", listStyle: "none", margin: "0 0 var(--space-4)", padding: 0 }}>
                               {category.sections.slice(0, 3).map((section, i) => (
-                                <li key={i} className="flex items-center text-sm">
-                                  <ChevronRight className="h-4 w-4 text-muted-foreground mr-2" />
+                                <li key={i} style={{ display: "flex", alignItems: "center", fontSize: 14 }}>
+                                  <ChevronRight size={16} style={{ color: "var(--color-ink-muted)", marginRight: "var(--space-2)", flex: "none" }} />
                                   <Link
                                     href={`/docs/${section.slug}`}
-                                    className="text-muted-foreground hover:text-foreground transition-colors"
+                                    className="bb-doc-hover"
+                                    style={{ color: "var(--color-ink-muted)", textDecoration: "none", borderRadius: "var(--radius-xs)", padding: "0 4px", marginLeft: -4 }}
                                   >
                                     {section.title}
                                   </Link>
                                 </li>
                               ))}
                               {category.sections.length > 3 && (
-                                <li className="text-sm text-muted-foreground pl-6">
+                                <li style={{ fontSize: 14, color: "var(--color-ink-muted)", paddingLeft: "var(--space-4)" }}>
                                   +{category.sections.length - 3} more
                                 </li>
                               )}
                             </ul>
-                            <Link href={`/docs/${category.sections[0].slug}`} className="btn btn-secondary" style={{ width: "100%" }}>
+                            <Link href={`/docs/${category.sections[0].slug}`} className="btn btn-secondary" style={{ width: "100%", marginTop: "auto" }}>
                                 Start this guide
                                 <ArrowRight className="ml-2 h-4 w-4" />
                               </Link>
@@ -146,7 +167,7 @@ export default function DocsPage({ params }: { params: { slug?: string[] } }) {
                       })}
                     </div>
 
-                    <div className="mt-16 grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div className="grid grid-cols-1 md:grid-cols-2" style={{ marginTop: "var(--space-7)", gap: "var(--space-4)" }}>
                       <div style={{ background: "var(--color-surface)", borderRadius: "var(--radius-lg)", padding: "var(--space-4)", boxShadow: "var(--shadow-card)" }}>
                         <h2 style={{ fontSize: 20, fontWeight: 700, color: "var(--color-ink)", margin: "0 0 var(--space-2)" }}>
                           Start running BlackBox
@@ -177,19 +198,19 @@ export default function DocsPage({ params }: { params: { slug?: string[] } }) {
                     </div>
                   </>
                 ) : (
-                  <div className="lg:grid lg:grid-cols-4 lg:gap-8">
+                  <div className="lg:grid lg:grid-cols-4" style={{ gap: "var(--space-5)" }}>
                     <div className="lg:col-span-3">
                       {/* Breadcrumb */}
-                      <div className="mb-6 flex items-center text-sm text-muted-foreground">
-                        <Link href="/docs" className="hover:text-foreground transition-colors">
+                      <div style={{ display: "flex", alignItems: "center", fontSize: 14, color: "var(--color-ink-muted)", marginBottom: "var(--space-4)" }}>
+                        <Link href="/docs" className="bb-doc-hover" style={{ color: "var(--color-ink-muted)", textDecoration: "none", borderRadius: "var(--radius-xs)", padding: "0 4px", marginLeft: -4 }}>
                           Docs
                         </Link>
-                        <ChevronRight className="h-4 w-4 mx-2" />
+                        <ChevronRight size={16} style={{ margin: "0 var(--space-2)", flex: "none" }} />
                         {currentDoc && (
                           <>
-                            <span className="text-muted-foreground">{currentDoc.category.title}</span>
-                            <ChevronRight className="h-4 w-4 mx-2" />
-                            <span className="text-foreground">{currentDoc.doc.title}</span>
+                            <span>{currentDoc.category.title}</span>
+                            <ChevronRight size={16} style={{ margin: "0 var(--space-2)", flex: "none" }} />
+                            <span style={{ color: "var(--color-ink)" }}>{currentDoc.doc.title}</span>
                           </>
                         )}
                       </div>

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { cn } from "@/lib/utils";
 
 interface Heading {
   id: string;
@@ -13,6 +12,8 @@ interface TableOfContentsProps {
   className?: string;
 }
 
+/** v6 L4: token styling only — heading scan, IntersectionObserver active
+ *  tracking and smooth-scroll behaviour are unchanged. */
 export function TableOfContents({ className }: TableOfContentsProps) {
   const [headings, setHeadings] = useState<Heading[]>([]);
   const [activeId, setActiveId] = useState<string>("");
@@ -60,33 +61,66 @@ export function TableOfContents({ className }: TableOfContentsProps) {
   }
 
   return (
-    <div className={cn("space-y-2", className)}>
-      <p className="text-sm font-medium">On This Page</p>
-      <ul className="space-y-2 text-sm">
-        {headings.map((heading) => (
-          <li
-            key={heading.id}
-            style={{ paddingLeft: `${(heading.level - 2) * 12}px` }}
-          >
-            <a
-              href={`#${heading.id}`}
-              className={cn(
-                "text-muted-foreground hover:text-foreground inline-block transition-colors",
-                activeId === heading.id && "text-purple-400 font-medium",
-              )}
-              onClick={(e) => {
-                e.preventDefault();
-                document.querySelector(`#${heading.id}`)?.scrollIntoView({
-                  behavior: "smooth",
-                  block: "start",
-                  inline: "nearest",
-                });
-              }}
+    <div
+      className={className}
+      style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}
+    >
+      <p
+        style={{
+          fontSize: 14,
+          fontWeight: 600,
+          color: "var(--color-ink)",
+          margin: 0,
+        }}
+      >
+        On This Page
+      </p>
+      <ul
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: "var(--space-1)",
+          fontSize: 14,
+          listStyle: "none",
+          margin: 0,
+          padding: 0,
+        }}
+      >
+        {headings.map((heading) => {
+          const active = activeId === heading.id;
+          return (
+            <li
+              key={heading.id}
+              style={{ paddingLeft: `${(heading.level - 2) * 12}px` }}
             >
-              {heading.text}
-            </a>
-          </li>
-        ))}
+              <a
+                href={`#${heading.id}`}
+                className="bb-doc-hover"
+                style={{
+                  display: "inline-block",
+                  borderRadius: "var(--radius-xs)",
+                  padding: "2px 6px",
+                  marginLeft: -6,
+                  textDecoration: "none",
+                  color: active
+                    ? "var(--color-accent)"
+                    : "var(--color-ink-muted)",
+                  fontWeight: active ? 600 : 400,
+                }}
+                onClick={(e) => {
+                  e.preventDefault();
+                  document.querySelector(`#${heading.id}`)?.scrollIntoView({
+                    behavior: "smooth",
+                    block: "start",
+                    inline: "nearest",
+                  });
+                }}
+              >
+                {heading.text}
+              </a>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

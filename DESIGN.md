@@ -195,3 +195,16 @@ passes (headline + primary dominate); M6 end states verified in stills.
   endpoint). The box is chosen per agent, lends its URL to local/custom
   providers, and is named in every run trace. Runtimes are managed in the
   Harness: pause refuses runs (traced), cancel works per live run.
+
+## v6 notes (2026-12-03)
+
+- **Demonstrations must be executions.** The marketing How-it-works trace is
+  produced by a real run through the app's own harness/engine functions; any
+  future "watch it work" surface must run the code, not re-enact it.
+- **Docs are on the same tokens as everything else** (`.bb-doc`): one type
+  system, one spacing rhythm, category colour only on icon tiles.
+- **A capability is graded by its proof.** Boxes reached L4 only when an
+  endpoint box ran an agent end-to-end with evidence on both sides (app trace
+  + server log). Relay-shaped artefacts ([CAP] lines, ask lifecycle,
+  Lexicon chips) follow Relay's real protocol vocabulary; enrollment itself
+  is owner-side and the UI says so.

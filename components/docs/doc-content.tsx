@@ -6,7 +6,7 @@ export function DocContent({ slug }: DocContentProps) {
   const content = getDocContent(slug);
 
   return (
-    <div className="prose prose-invert max-w-none">
+    <div className="bb-doc">
       <div dangerouslySetInnerHTML={{ __html: content }} />
     </div>
   );

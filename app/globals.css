@@ -275,3 +275,63 @@ button[data-state][aria-expanded], button[data-state][aria-expanded] svg {
 
 /* v5: custom dropdown popover — one brand-tinted shadow recipe, no borders */
 .bb-dropdown-pop { box-shadow: var(--shadow-lift); }
+
+/* ============================================================
+   v6 Docs (L4): token-driven typography for the rendered guide
+   bodies in components/docs/doc-content.tsx. Replaces the legacy
+   `prose prose-invert` classes — every value below resolves to
+   the v3 token block above (--color-* / --space-* / --radius-* /
+   font vars). Presentation only; the HTML the guides render is
+   unchanged.
+   ============================================================ */
+.bb-doc { font-family: var(--font-sans); font-size: 15.5px; line-height: 1.7; color: var(--color-ink-muted); }
+.bb-doc h1, .bb-doc h2, .bb-doc h3, .bb-doc h4 {
+  color: var(--color-ink); line-height: 1.25; scroll-margin-top: 96px;
+}
+.bb-doc h1 {
+  font-size: clamp(30px, 4vw, 40px); font-weight: 300; letter-spacing: -0.02em;
+  margin: 0 0 var(--space-3);
+}
+.bb-doc h2 { font-size: 22px; font-weight: 700; margin: var(--space-5) 0 var(--space-2); }
+.bb-doc h3 { font-size: 17px; font-weight: 700; margin: var(--space-4) 0 var(--space-2); }
+.bb-doc h4 { font-size: 15px; font-weight: 700; margin: var(--space-3) 0 var(--space-1); }
+.bb-doc p { margin: 0 0 var(--space-3); }
+.bb-doc strong { color: var(--color-ink); font-weight: 700; }
+.bb-doc a { color: var(--color-accent); text-decoration: none; }
+.bb-doc a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.bb-doc ul, .bb-doc ol {
+  margin: 0 0 var(--space-3); padding-left: var(--space-4);
+  display: flex; flex-direction: column; gap: var(--space-1);
+}
+.bb-doc li::marker { color: var(--color-accent); }
+.bb-doc code {
+  font-family: var(--font-mono); font-size: 0.88em; color: var(--color-ink);
+  background: var(--color-surface-2); border-radius: var(--radius-xs);
+  padding: 2px 6px;
+}
+.bb-doc pre {
+  background: var(--color-surface-2); border-radius: var(--radius-md);
+  padding: var(--space-3); margin: 0 0 var(--space-3); overflow-x: auto;
+}
+.bb-doc pre code { background: transparent; padding: 0; border-radius: 0; }
+.bb-doc table {
+  width: 100%; border-collapse: collapse; font-size: 14px;
+  margin: 0 0 var(--space-3);
+}
+.bb-doc th, .bb-doc td {
+  text-align: left; padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+.bb-doc th { color: var(--color-ink); font-weight: 700; }
+.bb-doc td { color: var(--color-ink-muted); }
+
+/* Docs chrome hovers (search results, sidebar nav, TOC) — one accent
+   tint on hover, ink text; transitions on the guide motion tokens. */
+.bb-doc-hover {
+  transition: background-color var(--motion-micro) var(--motion-ease),
+    color var(--motion-micro) var(--motion-ease);
+}
+.bb-doc-hover:hover {
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  color: var(--color-ink);
+}

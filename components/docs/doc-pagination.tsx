@@ -1,6 +1,6 @@
+import type React from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
 
 interface DocPaginationProps {
   prevDoc?: {
@@ -13,38 +13,66 @@ interface DocPaginationProps {
   } | null;
 }
 
+const cardStyle: React.CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  gap: "var(--space-2)",
+  background: "var(--color-surface)",
+  borderRadius: "var(--radius-lg)",
+  boxShadow: "var(--shadow-card)",
+  padding: "var(--space-3)",
+  textDecoration: "none",
+  flex: 1,
+};
+
+const labelStyle: React.CSSProperties = {
+  fontSize: 12,
+  color: "var(--color-ink-muted)",
+};
+
+const titleStyle: React.CSSProperties = {
+  fontSize: 14.5,
+  fontWeight: 600,
+  color: "var(--color-ink)",
+};
+
+/** Prev/next guide links as token cards (v6 L4): tonal surface, squircle
+ *  radius, brand-tinted shadow, hover lift — no stock button chrome, no borders. */
 export function DocPagination({ prevDoc, nextDoc }: DocPaginationProps) {
   return (
-    <div className="flex justify-between items-center mt-16 pt-8 border-t border-border/50">
+    <div
+      style={{
+        display: "flex",
+        gap: "var(--space-3)",
+        marginTop: "var(--space-7)",
+      }}
+    >
       {prevDoc ? (
-        <Link href={`/docs/${prevDoc.slug}`} className="group flex-1">
-          <Button variant="ghost" className="flex items-center gap-2 text-left">
-            <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
-            <div>
-              <div className="text-xs text-muted-foreground">Previous</div>
-              <div className="font-medium">{prevDoc.title}</div>
-            </div>
-          </Button>
+        <Link href={`/docs/${prevDoc.slug}`} className="lift" style={cardStyle}>
+          <ArrowLeft size={16} style={{ color: "var(--color-accent)", flex: "none" }} />
+          <span>
+            <span style={{ ...labelStyle, display: "block" }}>Previous</span>
+            <span style={titleStyle}>{prevDoc.title}</span>
+          </span>
         </Link>
       ) : (
-        <div className="flex-1" />
+        <div style={{ flex: 1 }} />
       )}
 
       {nextDoc ? (
         <Link
           href={`/docs/${nextDoc.slug}`}
-          className="group flex-1 ml-auto text-right"
+          className="lift"
+          style={{ ...cardStyle, justifyContent: "flex-end", textAlign: "right" }}
         >
-          <Button variant="ghost" className="flex items-center gap-2 ml-auto">
-            <div>
-              <div className="text-xs text-muted-foreground">Next</div>
-              <div className="font-medium">{nextDoc.title}</div>
-            </div>
-            <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-          </Button>
+          <span>
+            <span style={{ ...labelStyle, display: "block" }}>Next</span>
+            <span style={titleStyle}>{nextDoc.title}</span>
+          </span>
+          <ArrowRight size={16} style={{ color: "var(--color-accent)", flex: "none" }} />
         </Link>
       ) : (
-        <div className="flex-1" />
+        <div style={{ flex: 1 }} />
       )}
     </div>
   );

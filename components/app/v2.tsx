@@ -8,16 +8,19 @@ import {
   ChevronDown, Copy, Download, Loader2, Lock, Mic, Pause, Play, Plus, RotateCcw, ShieldCheck, Sparkles, Trash2, Upload, Volume2, X, Zap,
 } from "lucide-react";
 import { createAccount, demoAccount, initials, sessionFor, verifySignIn, type Session } from "@/lib/blackbox/auth";
-import { ACTION_TYPES, AGENT_EMOJIS, AGENT_TINTS, BUILTIN_BOX, TOOLS, agentRuntimeState, buildContext, normalizeAgent, type AgentProfile, type AgentTint, type BoxDef, type PolicyDecision } from "@/lib/blackbox/harness";
+import { ACTION_TYPES, AGENT_EMOJIS, AGENT_TINTS, BOX_PRESETS, BUILTIN_BOX, TOOLS, agentRuntimeState, boxFromPreset, buildContext, normalizeAgent, type AgentProfile, type AgentTint, type BoxDef, type PolicyDecision } from "@/lib/blackbox/harness";
 import { PROVIDER_DEFS, testProvider, type ProviderSettings } from "@/lib/blackbox/providers";
 import type { ProviderId } from "@/lib/blackbox/engine";
-import { exportAgentConfig, importAgentConfig } from "@/lib/blackbox/relay";
+import { LEXICON_TAGS, askStageForRun, capLine, exportAgentConfig, importAgentConfig, lexiconTagForTraceKind } from "@/lib/blackbox/relay";
 import { PLUGINS, fmtDate, fmtTime, uid } from "@/lib/blackbox/engine";
 
 export const SPRING = { type: "spring" as const, stiffness: 500, damping: 40, mass: 0.9 };
 export const inputCls2 = "w-full sq-sm surface-2 px-4 py-2.5 text-sm text-[var(--bb-text)] outline-none placeholder:text-[var(--bb-text-3)]";
 export const card2 = "sq surface-2 p-5";
 export function Meta({ children }: { children: React.ReactNode }) { return <div className="bb-meta mb-2">{children}</div>; }
+export function TagChip({ children, title }: { children: React.ReactNode; title?: string }) {
+  return <span title={title} className="surface-4 inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide" style={{ color: "var(--bb-text-2)" }}>{children}</span>;
+}
 
 /* ---------------- Animated pill segmented control ---------------- */
 export function SegPills({ id, options, value, onChange, accent = false }: {
@@ -477,16 +480,32 @@ export function RelayPanel({ state, setState, showToast }: any) {
   };
   return (
     <div className={`${card2} mt-4`}>
-      <Meta>Relay-ready — export / import agent configs</Meta>
-      <p className="mb-3 text-[13px] leading-relaxed" style={{ color: "var(--bb-text-2)" }}>Groundwork only, honestly: there is <b>no Relay API yet</b>, so nothing here connects to Relay. What works today is portable agent config — export an agent as JSON, share the file, import it on another BlackBox. The live Relay connection comes later.</p>
-      <div className="space-y-2">
-        {agents.map((a) => (
-          <div key={a.id} className="surface-3 sq-md flex flex-wrap items-center gap-2 px-3.5 py-2.5">
-            <span className="min-w-[140px] flex-1 text-[13px] font-semibold">{a.emoji} {a.name}{a.paused ? " · paused" : ""}</span>
-            <button onClick={() => { const json = exportAgentConfig(a, boxes.find((b) => b.id === (a.boxId || "this-browser"))); const blob = new Blob([json], { type: "application/json" }); const el = document.createElement("a"); el.href = URL.createObjectURL(blob); el.download = `${a.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "agent"}.agent.json`; el.click(); showToast?.(`Exported ${a.name}`); }} className="surface-4 sq-sm flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold"><Download size={12} /> Export JSON</button>
-            <button onClick={() => { navigator.clipboard?.writeText(exportAgentConfig(a, boxes.find((b) => b.id === (a.boxId || "this-browser")))); showToast?.(`Copied ${a.name} config to clipboard`); }} className="surface-4 sq-sm flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"><Copy size={12} /> Copy</button>
-          </div>
+      <Meta>Relay — ready to enroll: [CAP] lines + export / import agent configs</Meta>
+      <p className="mb-3 text-[13px] leading-relaxed" style={{ color: "var(--bb-text-2)" }}>Groundwork only, honestly: there is <b>no Relay API in this app yet</b>, so nothing here connects to Relay and nothing is sent anywhere. Each agent below is <b>ready to enroll</b>: its live [CAP] line is the one-line capability post Relay expects first — copy it when you enroll the agent by hand. What also works today is portable agent config — export an agent as JSON, share the file, import it on another BlackBox. The live Relay connection comes later.</p>
+      <FieldLabel>Lexicon tags — how Relay posts are tagged</FieldLabel>
+      <div className="mb-4 flex flex-wrap gap-1.5">
+        {LEXICON_TAGS.map((t) => (
+          <span key={t.tag} title={t.blurb} className="surface-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px]"><b>{t.tag}</b><span style={{ color: "var(--bb-text-2)" }}>{t.label}</span><span style={{ color: "var(--bb-text-3)" }}>· {t.blurb}</span></span>
         ))}
+      </div>
+      <div className="space-y-2">
+        {agents.map((a) => {
+          const box = boxes.find((b) => b.id === (a.boxId || "this-browser"));
+          const cap = capLine(a, box);
+          return (
+          <div key={a.id} className="surface-3 sq-md px-3.5 py-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="min-w-[140px] flex-1 text-[13px] font-semibold">{a.emoji} {a.name}{a.paused ? " · paused" : ""}</span>
+              <button onClick={() => { const json = exportAgentConfig(a, box); const blob = new Blob([json], { type: "application/json" }); const el = document.createElement("a"); el.href = URL.createObjectURL(blob); el.download = `${a.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "agent"}.agent.json`; el.click(); showToast?.(`Exported ${a.name}`); }} className="surface-4 sq-sm flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold"><Download size={12} /> Export JSON</button>
+              <button onClick={() => { navigator.clipboard?.writeText(exportAgentConfig(a, box)); showToast?.(`Copied ${a.name} config to clipboard`); }} className="surface-4 sq-sm flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"><Copy size={12} /> Copy config</button>
+            </div>
+            <div className="mt-2 flex flex-wrap items-start gap-2">
+              <div className="surface-1 sq-sm min-w-[220px] flex-1 px-2.5 py-1.5 font-mono text-[11px] leading-relaxed" style={{ color: "var(--bb-text-2)" }}>{cap}</div>
+              <button onClick={() => { navigator.clipboard?.writeText(cap); showToast?.(`Copied ${a.name} [CAP] line`); }} className="surface-4 sq-sm flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold"><Copy size={12} /> Copy [CAP]</button>
+            </div>
+          </div>
+          );
+        })}
       </div>
       <div className="mt-3">
         <FieldLabel>Import an agent config</FieldLabel>
@@ -650,29 +669,42 @@ export function HarnessView({ state, setState, cancelRun, retryRun, replayRun, s
             <Dropdown ariaLabel="Filter runs by agent" className="w-40" value={agentFilter} onChange={setAgentFilter} options={[{ value: "all", label: "All agents" }, ...agents.map((a) => ({ value: a.id, label: a.name }))]} />
           </div>
           {filteredRuns.length === 0 && <div className="text-sm" style={{ color: "var(--bb-text-2)" }}>No runs match. Send a message, run a schedule, or brief an agent — every execution lands here with a full trace.</div>}
-          <div className="space-y-2">{filteredRuns.slice(0, 30).map((r: any) => (
+          <div className="space-y-2">{filteredRuns.slice(0, 30).map((r: any) => {
+            const stage = askStageForRun(r);
+            return (
             <button key={r.id} onClick={() => setSel(r.id)} className={`sq-md w-full px-4 py-3 text-left ${run?.id === r.id ? "surface-4" : "surface-3"}`}>
               <div className="flex items-center gap-2"><span className="h-2 w-2 shrink-0 rounded-full" style={{ background: statusColor[r.status] }} />
                 <span className="flex-1 truncate text-[13px] font-semibold">{r.prompt.slice(0, 52)}</span>
+                <TagChip>{stage.label}</TagChip>
                 <span className="text-[11px] capitalize" style={{ color: "var(--bb-text-3)" }}>{r.status}</span></div>
               <div className="mt-1 pl-4 text-[11px]" style={{ color: "var(--bb-text-3)" }}>{r.threadTitle} · {r.provider}/{r.model} · ~{r.tokensEst} tok · {fmtTime(r.createdAt)}</div>
-            </button>))}
+            </button>
+            );
+          })}
           </div>
         </div>
         <div className={`${card2} lg:col-span-3`}>
           <Meta>{run ? `Trace — ${run.id.slice(0, 8)}` : "Trace"}</Meta>
           {run ? <>
+            <div className="mb-3 flex flex-wrap items-center gap-2">
+              {(() => { const stage = askStageForRun(run); return <TagChip>{stage.label}</TagChip>; })()}
+              <span className="text-[11px] capitalize" style={{ color: "var(--bb-text-3)" }}>{run.status}</span>
+            </div>
             <div className="mb-3 flex flex-wrap gap-2">
               {(run.status === "running" || run.status === "queued") && <button onClick={() => cancelRun(run)} className="surface-3 sq-sm px-3 py-1.5 text-xs font-semibold text-red-300">Cancel run</button>}
               <button onClick={() => retryRun(run)} className="surface-3 sq-sm flex items-center gap-1 px-3 py-1.5 text-xs font-semibold"><RotateCcw size={12} /> Retry</button>
               <button onClick={() => replayRun(run)} className="surface-3 sq-sm flex items-center gap-1 px-3 py-1.5 text-xs font-semibold"><Play size={12} /> Replay from checkpoint</button>
             </div>
-            <div className="space-y-2.5">{run.trace.map((e: any) => (
+            <div className="space-y-2.5">{run.trace.map((e: any) => {
+              const tag = lexiconTagForTraceKind(e.kind);
+              return (
               <div key={e.id} className="flex gap-3 text-[13px]">
                 <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ background: e.kind === "error" || e.kind === "policy" ? "#fbbf24" : e.kind === "execution" ? "#34d399" : "var(--bb-accent)" }} />
                 <div className="min-w-0 flex-1"><span className="font-medium">{e.label}</span>{e.detail && <span style={{ color: "var(--bb-text-2)" }}> — {e.detail}</span>}
-                  <div className="text-[11px] tabular-nums" style={{ color: "var(--bb-text-3)" }}>{fmtDate(e.at)}{e.ms ? ` · ${e.ms}ms` : ""} · {e.kind}</div></div>
-              </div>))}
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] tabular-nums" style={{ color: "var(--bb-text-3)" }}><span>{fmtDate(e.at)}{e.ms ? ` · ${e.ms}ms` : ""} · {e.kind}</span>{tag && <TagChip>{tag}</TagChip>}</div></div>
+              </div>
+              );
+            })}
             </div>
           </> : <div className="text-sm" style={{ color: "var(--bb-text-2)" }}>Select a run.</div>}
         </div>
@@ -818,14 +850,25 @@ export function SubscriptionCards({ state, setState, showToast }: any) {
 export function BoxesPanel({ state, setState, showToast }: any) {
   const boxes: BoxDef[] = (state.boxes && state.boxes.length ? state.boxes : [BUILTIN_BOX]);
   const [name, setName] = useState(""); const [url, setUrl] = useState("");
+  const [presetId, setPresetId] = useState("custom");
+  const [note, setNote] = useState("");
   const [results, setResults] = useState<Record<string, string>>({});
   const [testing, setTesting] = useState<string | null>(null);
+  const preset = BOX_PRESETS.find((x) => x.id === presetId);
+  const applyPreset = (id: string) => {
+    setPresetId(id);
+    const p = BOX_PRESETS.find((x) => x.id === id);
+    if (p) { setName(p.name); setUrl(p.defaultUrl); setNote(p.note); }
+    else { setNote(""); }
+  };
   const add = () => {
     if (!url.trim()) { showToast?.("Give the box an endpoint URL"); return; }
     const u = url.trim().replace(/\/$/, "");
-    const box: BoxDef = { id: uid(), name: name.trim() || u.replace(/^https?:\/\//, ""), kind: "endpoint", url: u, note: "Custom endpoint box.", capabilities: ["chat"] };
+    const box: BoxDef = preset
+      ? boxFromPreset(preset, u, name.trim() || undefined)
+      : { id: uid(), name: name.trim() || u.replace(/^https?:\/\//, ""), kind: "endpoint", url: u, note: note.trim() || "Custom endpoint box.", capabilities: ["chat"] };
     setState((s: any) => ({ ...s, boxes: [...(s.boxes || [BUILTIN_BOX]), box] }));
-    setName(""); setUrl("");
+    setName(""); setUrl(""); setPresetId("custom"); setNote("");
     showToast?.(`Box added: ${box.name}`);
   };
   const test = async (b: BoxDef) => {
@@ -859,10 +902,13 @@ export function BoxesPanel({ state, setState, showToast }: any) {
         ))}
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
+        <Dropdown ariaLabel="Box preset" className="min-w-[170px]" value={presetId} onChange={applyPreset}
+          options={[{ value: "custom", label: "Custom URL" }, ...BOX_PRESETS.map((x) => ({ value: x.id, label: x.name, hint: x.kind }))]} />
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Box name — e.g. Studio Ollama" className={`${inputCls2} min-w-[160px] flex-1`} />
-        <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Endpoint URL — e.g. http://localhost:11434" className={`${inputCls2} min-w-[220px] flex-1`} onKeyDown={(e) => e.key === "Enter" && add()} />
+        <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder={preset ? preset.urlHint || preset.defaultUrl : "Endpoint URL — e.g. http://localhost:11434"} className={`${inputCls2} min-w-[220px] flex-1`} onKeyDown={(e) => e.key === "Enter" && add()} />
         <button onClick={add} className="surface-3 sq-md flex items-center gap-1.5 px-4 py-2.5 text-sm font-bold"><Plus size={14} /> Add endpoint box</button>
       </div>
+      <p className="mt-2 text-xs" style={{ color: "var(--bb-text-3)" }}>{preset ? `${preset.note} ${preset.urlHint ? `URL hint: ${preset.urlHint}. ` : ""}Capabilities: ${(preset.capabilities || []).join(", ") || "chat"}. The URL stays editable — set the port your box actually listens on (Rift's is yours to choose).` : "Custom endpoint box — any reachable URL. Pick a preset above to prefill name, URL and note."}</p>
     </div>
   );
 }

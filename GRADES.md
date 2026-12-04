@@ -1,4 +1,4 @@
-# GRADES.md — BlackBox graded against its own UI guide, v5
+# GRADES.md — BlackBox graded against its own UI guide, v6
 
 Grades use the team's shorthand: **L1** = static or non-compliant, **L2** =
 compliant but static, or one real flaw, **L3** = live, honest, token-consistent.
@@ -8,6 +8,24 @@ interaction itself demonstrating the feature. "Before" in the v5 table is the
 v4 state; "After" is v5, graded from the shipped build and the v5 screenshot
 set (`blackbox-screenshots/v5/`). No grade without evidence; the evidence is
 named.
+
+## v6 changes (2026-12-03) — the "finish it" pass
+
+| Surface | Before | After | What changed / evidence |
+|---|---|---|---|
+| How-it-works | L2 | **L4** | The labelled replay is gone. "Run it live" executes a real miniature run in the page through the same lib code `/app` uses — `buildContext` (real token counts) → budget gate → `demoResponse` streamed → `draftProposals` → `policyForAgent` + `effectiveDecision` — and renders the actual `TraceEvent`s that run produced, with real timestamps. Copy says exactly what it is: the app's own engine code, Demo provider, on this device. Reduced-motion renders the completed trace at once. Evidence: `v6/01-how-it-works-live.png`. |
+| Docs | L2 | **L4** | Body typography is fully tokenised: `.bb-doc` in globals.css (type, spacing, surfaces, tables, code — all `--color-*`/`--space-*`/`--radius-*`), `prose prose-invert` deleted. Search, pagination, TOC and the docs shell/charts are on tokens (the broken dynamic `bg-${color}-500` classes now resolve through the real `AGENT_TINTS` map, icon tile only). All 20 guides + search verified in the build and in tb. Evidence: `v6/02-docs.png`, `v6/03-docs-guide.png`. |
+| Boxes | L3 | **L4** | The L3 cap is removed by proof, not by claim: an endpoint box was exercised end-to-end. A local stub agent server (test fixture, not shipped) was added as a Box in the real UI (test → "Reachable"), an agent (BoxRunner, Ollama) was assigned to it, and its run streamed the stub's reply into the thread; the Harness trace names the box (`Box: Stub Box — http://127.0.0.1:8799`) and the stub's own request log shows the run's `POST /api/chat` — evidence on both sides. Box presets added: Ollama, Rift (Adam's local inference runtime — URL editable, the port is the user's), Agent server. Evidence: `v6/04-box-added.png`, `v6/05-box-tested.png`, `v6/07-box-run-reply.png`, `v6/08-harness-trace-box.png`. |
+| Agents — Relay-ready | L3 | **L3** | Now Relay-shaped, from Relay's actual protocol (hartmantexas/relay): per-agent live `[CAP]` line generated from its real config (good at / have / cannot / want) with copy button, the 12 documented Lexicon tags as chips with meanings, and Harness runs annotated with the ask lifecycle (ask → [ACK] → [ANS] → [RCPT]) plus a Lexicon tag per trace event. Still L3, honestly: nothing enrolls yet — a live connection needs enrollment on the Relay side, and the copy in the app says so. Evidence: `v6/09-relay-cap.png`, `v6/08-harness-trace-box.png`. |
+| Subscriptions | L3 | **L3** | Unchanged grade, stronger footing: the "signed-in local agent as a Box" path the cards describe is the same path the Boxes proof exercised end-to-end. Consumption of a consumer subscription from a web app remains impossible by the providers' design; the app still says so instead of faking a sign-in. |
+| App shell remnants (Threads/Studios/Workspace/Library in `app/app/page.tsx`, `components/app/markdown.tsx`) | L2–L3 | **L3** | Token sweep completed: `slate-*` classes 93 → 0 in `app/app/page.tsx` and 12 → 0 in `markdown.tsx`; the blue→purple gradient second-accent system (logo, avatars, five studio primary buttons, usage bar) replaced by the one accent / tonal surfaces. Semantic status hues (red/amber/emerald/cyan dots) kept deliberately — status is not category colour. Presentation only; no behaviour changed. |
+
+Open gaps after v6, carried honestly: Relay enrollment is the remaining
+step for a live Relay connection and it happens on the Relay side (an
+owner-side Accept), not in this app; no paid-provider live stream has been
+exercised (no API keys on this machine — the paths are real and the Ollama
+failure in v5 proved the test path is not simulated); the M1 five-second
+test still needs five humans.
 
 ## v5 changes (2026-12-03)
 
