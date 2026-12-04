@@ -1,6 +1,5 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { Button } from "@/components/ui/button";
 import {
   ChevronRight,
   Book,
@@ -45,12 +44,11 @@ export default function DocsPage({ params }: { params: { slug?: string[] } }) {
   const currentDoc = slug ? getDocBySlug(slug) : null;
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen" style={{ background: "var(--color-bg)", color: "var(--color-ink)" }}>
       <Navbar />
-      <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_top,rgba(139,92,246,0.1),rgba(139,92,246,0)_50%)]"></div>
 
       <PageTransition>
-        <div className="container mx-auto px-4 py-24 md:py-32">
+        <div className="container mx-auto px-4" style={{ paddingTop: "var(--space-8)", paddingBottom: "var(--space-8)" }}>
           <div className="max-w-6xl mx-auto">
             <div className="grid grid-cols-12 gap-8">
               {/* Sidebar */}
@@ -156,7 +154,7 @@ export default function DocsPage({ params }: { params: { slug?: string[] } }) {
                         <p style={{ color: "var(--color-ink-muted)", fontSize: 14.5, lineHeight: 1.65, margin: "0 0 var(--space-3)" }}>
                           The fastest way to learn BlackBox is to run it. The quick start takes you from opening the app to your first approved action.
                         </p>
-                        <Link href="/docs/getting-started" className="btn btn-secondary" style={{ width: "100%" }}>
+                        <Link href="/docs/quick-start" className="btn btn-secondary" style={{ width: "100%" }}>
                           Start the quick start
                           <ArrowRight className="ml-2 h-4 w-4" />
                         </Link>

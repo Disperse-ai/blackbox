@@ -1,0 +1,6 @@
+# BlackBox — Cloudflare Pages (static export)
+# Deploy artefact is the Next.js static export in out/ (flat .html files;
+# Pages serves them at clean URLs natively — no trailingSlash needed).
+name = "blackbox"
+pages_build_output_dir = "out"
+compatibility_date = "2026-12-03"

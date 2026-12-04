@@ -11,7 +11,7 @@ const STEPS = [
 
 const TRACE_EVENTS = [
   { t: "run.started", d: "Thread “Launch checklist” · model: Demo · mode: Ask" },
-  { t: "context.assembled", d: "2 memories · 1 workspace note · 412 tokens" },
+  { t: "context.assembled", d: "Approved memories + thread history, token-counted before the call" },
   { t: "policy.checked", d: "Save memory → needs approval · Draft reply → allowed" },
   { t: "model.streaming", d: "Streaming reply into the thread panel" },
   { t: "approval.requested", d: "“Save a memory” is waiting in your Approvals inbox" },
@@ -60,7 +60,7 @@ function HowItWorksSection() {
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--space-3)", flexWrap: "wrap" }}>
             <div>
               <h3 style={{ fontSize: 16, fontWeight: 700, color: "var(--color-ink)", margin: 0 }}>Watch a run leave a trace</h3>
-              <p style={{ fontSize: 13.5, color: "var(--color-ink-muted)", margin: "var(--space-1) 0 0" }}>The same event shapes the app records for every real run.</p>
+              <p style={{ fontSize: 13.5, color: "var(--color-ink-muted)", margin: "var(--space-1) 0 0" }}>A replay of the event shapes the app records for every real run — illustrative, not a live run. Real traces, with real counts, are in the app under Harness.</p>
             </div>
             <BBButton level="secondary" loading={running} onClick={runTrace}>{shown > 0 && !running ? "Run the trace again" : "Run the trace"}</BBButton>
           </div>

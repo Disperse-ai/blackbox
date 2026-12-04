@@ -8,8 +8,8 @@ import {
   Loader2, Lock, Mic, Play, Plus, RotateCcw, ShieldCheck, Sparkles, Trash2, Volume2, X, Zap,
 } from "lucide-react";
 import { createAccount, demoAccount, initials, sessionFor, verifySignIn, type Session } from "@/lib/blackbox/auth";
-import { ACTION_TYPES, TOOLS, type PolicyDecision } from "@/lib/blackbox/harness";
-import { fmtDate, fmtTime } from "@/lib/blackbox/engine";
+import { ACTION_TYPES, AGENT_EMOJIS, AGENT_TINTS, TOOLS, buildContext, normalizeAgent, type AgentProfile, type AgentTint, type PolicyDecision } from "@/lib/blackbox/harness";
+import { PLUGINS, fmtDate, fmtTime, uid } from "@/lib/blackbox/engine";
 
 export const SPRING = { type: "spring" as const, stiffness: 500, damping: 40, mass: 0.9 };
 export const inputCls2 = "w-full sq-sm surface-2 px-4 py-2.5 text-sm text-[var(--bb-text)] outline-none placeholder:text-[var(--bb-text-3)]";
@@ -174,16 +174,143 @@ export function NudgesPanel({ nudges, onAccept, onDismiss }: any) {
   );
 }
 
+/* ---------------- Agent editor (shared: Agents create form + Harness inspector) ---------------- */
+export function agentModelsFor(state: any, p: string): string[] {
+  if (p === "demo") return ["blackbox-demo-1"];
+  if (p === "ollama") return state.settings.ollamaModels?.length ? state.settings.ollamaModels : ["llama3.1", "qwen2.5", "mistral"];
+  return state.settings.openaiModels?.length ? state.settings.openaiModels : ["gpt-4o-mini", "gpt-4o"];
+}
+export const selectCls = "surface-3 sq-sm px-2.5 py-2 text-xs font-medium outline-none";
+export function FieldLabel({ children }: { children: React.ReactNode }) {
+  return <div className="mb-1.5 text-[11px] font-bold uppercase tracking-wider" style={{ color: "var(--bb-text-3)" }}>{children}</div>;
+}
+
+export function AgentEditor({ agent, state, onPatch, onDelete }: {
+  agent: AgentProfile; state: any;
+  onPatch: (fn: (a: AgentProfile) => AgentProfile) => void;
+  onDelete?: () => void;
+}) {
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const patch = (fn: (a: AgentProfile) => AgentProfile) => { onPatch(fn); setSavedAt(Date.now()); };
+  const tint = AGENT_TINTS[agent.tint || "violet"];
+  const models = agentModelsFor(state, agent.provider);
+  const toggleIn = (key: "tools" | "plugins", id: string) => patch((a) => {
+    const cur = (a[key] as string[]) || [];
+    return { ...a, [key]: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] };
+  });
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="sq-md flex h-12 w-12 items-center justify-center text-xl" style={{ background: tint.bg, color: tint.fg }}>{agent.emoji}</div>
+        <div className="min-w-[200px] flex-1">
+          <div className="text-[15px] font-semibold">{agent.name || "Untitled agent"}{agent.custom && <span className="surface-4 ml-2 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">Created by you</span>}</div>
+          <div className="text-xs" style={{ color: "var(--bb-text-3)" }}>{savedAt ? `✓ Saved ${new Date(savedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })} — stored on this device, applies from the next run` : "Every field below is live: it is written into this agent's next run — prompt, budget, policy and tools."}</div>
+        </div>
+        {onDelete && <button onClick={() => { if (typeof window !== "undefined" && window.confirm(`Delete agent "${agent.name}"? Its threads keep their history but lose the agent setup.`)) onDelete(); }} className="sq-sm px-3 py-2 text-xs font-semibold text-red-300 surface-3">Delete agent</button>}
+      </div>
+
+      <div>
+        <FieldLabel>Identity</FieldLabel>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <input aria-label="Agent name" value={agent.name} onChange={(e) => patch((a) => ({ ...a, name: e.target.value }))} placeholder="Name — e.g. Scout" className={inputCls2} />
+          <input aria-label="Agent role" value={agent.role} onChange={(e) => patch((a) => ({ ...a, role: e.target.value }))} placeholder="Role — what it does" className={inputCls2} />
+          <select aria-label="Agent icon" value={agent.emoji} onChange={(e) => patch((a) => ({ ...a, emoji: e.target.value }))} className={selectCls}>{AGENT_EMOJIS.map((e) => <option key={e} value={e}>{e} icon</option>)}</select>
+          <select aria-label="Agent colour tint" value={agent.tint || "violet"} onChange={(e) => patch((a) => ({ ...a, tint: e.target.value as AgentTint }))} className={selectCls}>{(Object.keys(AGENT_TINTS) as AgentTint[]).map((t) => <option key={t} value={t}>{AGENT_TINTS[t].label} tint</option>)}</select>
+        </div>
+      </div>
+
+      <div>
+        <FieldLabel>Model — provider, model, effort, temperature</FieldLabel>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <select aria-label="Provider" value={agent.provider} onChange={(e) => { const p = e.target.value as AgentProfile["provider"]; patch((a) => ({ ...a, provider: p, model: agentModelsFor(state, p)[0] })); }} className={selectCls}>
+            <optgroup label="Demo (offline) — always available"><option value="demo">Demo (offline)</option></optgroup>
+            <optgroup label={`Ollama (local) — ${state.settings.ollamaStatus}`}><option value="ollama">Ollama (local)</option></optgroup>
+            <optgroup label={`OpenAI-compatible — ${state.settings.openaiStatus}`}><option value="openai">OpenAI-compatible</option></optgroup>
+          </select>
+          <select aria-label="Model" value={models.includes(agent.model) ? agent.model : "__custom"} onChange={(e) => { if (e.target.value !== "__custom") patch((a) => ({ ...a, model: e.target.value })); }} className={selectCls}>
+            {models.map((m) => <option key={m} value={m}>{m}</option>)}
+            {!models.includes(agent.model) && <option value="__custom">{agent.model} (custom)</option>}
+          </select>
+          <input aria-label="Custom model name" value={agent.model} onChange={(e) => patch((a) => ({ ...a, model: e.target.value }))} placeholder="Model name" className={inputCls2} />
+          <select aria-label="Effort" value={agent.effort || "medium"} onChange={(e) => patch((a) => ({ ...a, effort: e.target.value as AgentProfile["effort"] }))} className={selectCls}><option value="low">Effort: Low</option><option value="medium">Effort: Medium</option><option value="high">Effort: High</option></select>
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-3">
+          <span className="text-xs font-semibold">Temperature <span className="tabular-nums">{(agent.temperature ?? 0.7).toFixed(1)}</span></span>
+          <input aria-label="Temperature" type="range" min={0} max={1} step={0.1} value={agent.temperature ?? 0.7} onChange={(e) => patch((a) => ({ ...a, temperature: Number(e.target.value) }))} className="w-44 accent-[var(--bb-accent)]" />
+          <span className="text-[11px]" style={{ color: "var(--bb-text-3)" }}>Sent to real providers (Ollama options / OpenAI temperature). Demo ignores it — honestly.</span>
+        </div>
+      </div>
+
+      <div>
+        <FieldLabel>System prompt — this is what the harness puts in front of every run</FieldLabel>
+        <textarea aria-label="System prompt" value={agent.prompt} onChange={(e) => patch((a) => ({ ...a, prompt: e.target.value }))} rows={5} className={`${inputCls2} leading-relaxed`} placeholder="You are…" />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div>
+          <FieldLabel>Default permission mode</FieldLabel>
+          <SegPills id={`agent-mode-${agent.id}`} options={[{ id: "plan", label: "Plan" }, { id: "ask", label: "Ask" }, { id: "auto", label: "Auto" }]} value={agent.mode} onChange={(v) => patch((a) => ({ ...a, mode: v as AgentProfile["mode"] }))} />
+          <FieldLabel><span className="mt-4 block">Token budget for this agent</span></FieldLabel>
+          <input aria-label="Agent token budget" type="number" min={500} step={500} value={agent.budget ?? 20000} onChange={(e) => patch((a) => ({ ...a, budget: Math.max(500, Number(e.target.value) || 20000) }))} className={`${inputCls2} w-36`} />
+          <div className="mt-1 text-[11px]" style={{ color: "var(--bb-text-3)" }}>The harness blocks this agent&apos;s runs at this limit (and traces the block).</div>
+        </div>
+        <div>
+          <FieldLabel>Access</FieldLabel>
+          <label className="surface-3 sq-md mb-2 flex cursor-pointer items-center gap-2.5 px-3.5 py-2.5 text-[13px] font-medium"><input type="checkbox" checked={agent.memoryAccess !== false} onChange={(e) => patch((a) => ({ ...a, memoryAccess: e.target.checked }))} className="accent-[var(--bb-accent)]" /> Memory access — inject your approved memories into its context</label>
+          <label className="surface-3 sq-md flex cursor-pointer items-center gap-2.5 px-3.5 py-2.5 text-[13px] font-medium"><input type="checkbox" checked={agent.scheduleParticipation !== false} onChange={(e) => patch((a) => ({ ...a, scheduleParticipation: e.target.checked }))} className="accent-[var(--bb-accent)]" /> Schedules — this agent may be assigned scheduled tasks</label>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div>
+          <FieldLabel>Tools — proposals from disabled tools are suppressed + traced</FieldLabel>
+          <div className="space-y-1.5">{TOOLS.map((t) => (
+            <label key={t.id} className="surface-3 sq-md flex cursor-pointer items-center gap-2.5 px-3.5 py-2 text-[13px]"><input type="checkbox" checked={agent.tools.includes(t.id)} onChange={() => toggleIn("tools", t.id)} className="accent-[var(--bb-accent)]" /><span className="flex-1"><b>{t.name}</b> <span style={{ color: "var(--bb-text-3)" }}>· {t.action}</span></span></label>
+          ))}</div>
+        </div>
+        <div>
+          <FieldLabel>Plugins this agent can use</FieldLabel>
+          <div className="space-y-1.5">{PLUGINS.map((p) => (
+            <label key={p.id} className="surface-3 sq-md flex cursor-pointer items-center gap-2.5 px-3.5 py-2 text-[13px]"><input type="checkbox" checked={(agent.plugins || []).includes(p.id)} onChange={() => toggleIn("plugins", p.id)} className="accent-[var(--bb-accent)]" /><span className="flex-1"><b>{p.name}</b></span></label>
+          ))}</div>
+        </div>
+      </div>
+
+      <div>
+        <FieldLabel>Policy overrides — win over the global trust table, for this agent only</FieldLabel>
+        <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">{ACTION_TYPES.map((a) => (
+          <div key={a.id} className="surface-3 sq-md flex items-center gap-2 px-3.5 py-2">
+            <span className="flex-1 text-[13px] font-medium">{a.label}</span>
+            <select aria-label={`Policy override for ${a.label}`} value={agent.policyOverrides?.[a.id] || "inherit"} onChange={(e) => patch((x) => ({ ...x, policyOverrides: { ...(x.policyOverrides || {}), [a.id]: e.target.value === "inherit" ? undefined : e.target.value } }))} className={selectCls}>
+              <option value="inherit">Inherit global</option><option value="allow">Allow</option><option value="ask">Ask me</option><option value="block">Block</option>
+            </select>
+          </div>
+        ))}</div>
+      </div>
+    </div>
+  );
+}
+
 /* ---------------- Agents + Orchestrator ---------------- */
-export function AgentsView({ state, setState, orchestrate, goThread }: any) {
+export function AgentsView({ state, setState, orchestrate, goThread, showToast, onInspect }: any) {
   const [goal, setGoal] = useState("");
   const [editId, setEditId] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [draft, setDraft] = useState<AgentProfile>(() => normalizeAgent({ id: "draft", name: "", role: "", emoji: "⚡", provider: "demo", model: "blackbox-demo-1", mode: "ask", tools: ["save-memory", "create-note"], prompt: "", custom: true } as AgentProfile));
   const agents = state.agents || [];
   const patch = (id: string, fn: (a: any) => any) => setState((s: any) => ({ ...s, agents: s.agents.map((a: any) => a.id === id ? fn(a) : a) }));
+  const createAgent = () => {
+    if (!draft.name.trim() || !draft.prompt.trim()) { showToast?.("Give your agent a name and a system prompt first"); return; }
+    const a = normalizeAgent({ ...draft, id: uid(), name: draft.name.trim(), role: draft.role.trim() || "Custom agent", custom: true });
+    setState((s: any) => ({ ...s, agents: [...s.agents, a] }));
+    setCreating(false);
+    showToast?.(`Agent created: ${a.name} — brief it, or inspect its setup in Harness`);
+    setDraft(normalizeAgent({ id: "draft", name: "", role: "", emoji: "⚡", provider: "demo", model: "blackbox-demo-1", mode: "ask", tools: ["save-memory", "create-note"], prompt: "", custom: true } as AgentProfile));
+  };
   return (
     <div className="mx-auto max-w-4xl px-6 py-6">
       <h2 className="text-xl font-semibold">Agents</h2>
-      <p className="mb-5 mt-1 text-sm" style={{ color: "var(--bb-text-2)" }}>Specialists you can brief directly, or hand a whole goal to the Orchestrator. Profiles are real: provider, model, default permission mode, tools and system prompt all take effect in their threads.</p>
+      <p className="mb-5 mt-1 text-sm" style={{ color: "var(--bb-text-2)" }}>Specialists you can brief directly, or hand a whole goal to the Orchestrator. Profiles are real: provider, model, mode, tools, budget and prompt all take effect in their runs — and every run&apos;s trace shows the exact setup it used.</p>
       <div className={`${card2} mb-4`}>
         <Meta>Orchestrator — one goal in, a team on it</Meta>
         <div className="flex flex-wrap gap-2">
@@ -192,34 +319,54 @@ export function AgentsView({ state, setState, orchestrate, goThread }: any) {
         </div>
         <p className="mt-2 text-xs" style={{ color: "var(--bb-text-3)" }}>The Orchestrator splits the goal into research / plan / creative / coordination subtasks, opens a thread per agent, and runs them through the harness in parallel (up to your concurrency limit). Watch them in Threads or Harness.</p>
       </div>
+
+      <div className="mb-4 flex items-center gap-3">
+        <h3 className="text-[15px] font-semibold">Your agents ({agents.length})</h3>
+        <button onClick={() => setCreating((v) => !v)} className="surface-3 sq-md ml-auto flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold"><Plus size={13} /> {creating ? "Close creator" : "Create an agent"}</button>
+      </div>
+      {creating && (
+        <div className={`${card2} mb-4`}>
+          <Meta>Create an agent — it saves the moment you create it, and runs with exactly this setup</Meta>
+          <AgentEditor agent={draft} state={state} onPatch={(fn) => setDraft((d) => fn(d))} />
+          <button onClick={createAgent} className="surface-4 sq-md mt-5 w-full py-3 text-sm font-bold">Create agent — save it to your team</button>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {agents.map((a: any) => (
-          <div key={a.id} className={card2}>
+        {agents.map((a: any) => {
+          const tint = AGENT_TINTS[(a.tint || "violet") as AgentTint];
+          const runCount = (state.runs || []).filter((r: any) => r.agentId === a.id).length;
+          return (
+          <div key={a.id} className={`${card2} transition-shadow duration-300 hover:shadow-[var(--shadow-lift)]`}>
             <div className="flex items-center gap-3">
-              <div className="surface-3 sq-md flex h-11 w-11 items-center justify-center text-lg">{a.emoji}</div>
-              <div className="flex-1"><div className="text-[15px] font-semibold">{a.name}</div><div className="text-xs" style={{ color: "var(--bb-text-2)" }}>{a.role}</div></div>
+              <div className="sq-md flex h-11 w-11 items-center justify-center text-lg" style={{ background: tint.bg, color: tint.fg }}>{a.emoji}</div>
+              <div className="flex-1"><div className="text-[15px] font-semibold">{a.name}{a.custom && <span className="surface-4 ml-2 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide">Yours</span>}</div><div className="text-xs" style={{ color: "var(--bb-text-2)" }}>{a.role}</div></div>
             </div>
+            <p className="mt-3 line-clamp-2 text-[13px] leading-relaxed" style={{ color: "var(--bb-text-2)" }}>{a.prompt}</p>
             <div className="mt-3 flex flex-wrap gap-1.5 text-[11px]">
               <span className="surface-3 rounded-full px-2.5 py-1">{a.provider} · {a.model}</span>
               <span className="surface-3 rounded-full px-2.5 py-1 capitalize">{a.mode} mode</span>
               <span className="surface-3 rounded-full px-2.5 py-1">{a.tools.length} tools</span>
+              <span className="surface-3 rounded-full px-2.5 py-1 tabular-nums">{runCount} runs</span>
             </div>
             {editId === a.id ? (
               <div className="mt-3 space-y-2">
                 <textarea value={a.prompt} onChange={(e) => patch(a.id, (x: any) => ({ ...x, prompt: e.target.value }))} rows={4} className={inputCls2} />
                 <div className="flex gap-2">
                   <select value={a.mode} onChange={(e) => patch(a.id, (x: any) => ({ ...x, mode: e.target.value }))} className="surface-2 sq-sm px-2 py-1.5 text-xs"><option value="plan">Plan</option><option value="ask">Ask</option><option value="auto">Auto</option></select>
-                  <button onClick={() => setEditId(null)} className="surface-3 sq-sm px-3 py-1.5 text-xs font-bold">Done</button>
+                  <button onClick={() => setEditId(null)} className="surface-3 sq-sm px-3 py-1.5 text-xs font-bold">Done — saved</button>
                 </div>
               </div>
             ) : (
-              <div className="mt-3 flex gap-2">
+              <div className="mt-3 flex flex-wrap gap-2">
                 <button onClick={() => goThread(a)} className="surface-3 sq-sm px-3 py-2 text-xs font-bold">Brief {a.name}</button>
                 <button onClick={() => setEditId(a.id)} className="surface-3 sq-sm px-3 py-2 text-xs font-semibold">Edit prompt & mode</button>
+                <button onClick={() => onInspect?.(a)} className="surface-3 sq-sm px-3 py-2 text-xs font-semibold">Inspect & customise in Harness</button>
               </div>
             )}
           </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
@@ -266,19 +413,71 @@ export function PolicyEditor({ policy, setPolicy }: any) {
 }
 
 /* ---------------- Harness ---------------- */
-export function HarnessView({ state, setState, cancelRun, retryRun, replayRun }: any) {
+export function HarnessView({ state, setState, cancelRun, retryRun, replayRun, showToast, focusAgentId, onFocusAgent, goThread }: any) {
   const runs = state.runs || [];
   const [sel, setSel] = useState<string | null>(null);
-  const run = runs.find((r: any) => r.id === sel) || runs[0];
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [agentFilter, setAgentFilter] = useState("all");
+  const agents: AgentProfile[] = (state.agents || []).map(normalizeAgent);
+  const selAgentId = focusAgentId && agents.some((a) => a.id === focusAgentId) ? focusAgentId : (agents[0]?.id || null);
+  const agent = agents.find((a) => a.id === selAgentId) || null;
+  const filteredRuns = runs.filter((r: any) => (statusFilter === "all" || r.status === statusFilter) && (agentFilter === "all" || r.agentId === agentFilter));
+  const run = filteredRuns.find((r: any) => r.id === sel) || filteredRuns[0] || runs.find((r: any) => r.id === sel) || runs[0];
   const statusColor: Record<string, string> = { queued: "#a7abb6", running: "#34d399", "waiting-approval": "#fbbf24", done: "#7c6cf0", failed: "#f87171", cancelled: "#6d7280" };
+  const agentRuns = agent ? runs.filter((r: any) => r.agentId === agent.id) : [];
+  const agentTokens = agentRuns.reduce((a: number, r: any) => a + (r.tokensEst || 0), 0);
+  const patchAgent = (id: string, fn: (a: AgentProfile) => AgentProfile) => setState((s: any) => ({ ...s, agents: s.agents.map((a: AgentProfile) => a.id === id ? fn(normalizeAgent(a)) : a) }));
+  const agentPreview = agent ? buildContext({ id: "preview", agentId: agent.id, title: `${agent.name} — next run`, provider: agent.provider, model: agent.model, mode: agent.mode, effort: agent.effort || "medium", appMode: "chat", status: "idle", messages: [], proposals: [], createdAt: 0, updatedAt: 0 } as any, state.memories, { includeMemory: true, includeHistory: false }, agent) : null;
   return (
     <div className="mx-auto max-w-5xl px-6 py-6">
       <h2 className="text-xl font-semibold">Harness</h2>
-      <p className="mb-5 mt-1 text-sm" style={{ color: "var(--bb-text-2)" }}>The run engine underneath everything: event-sourced traces, a policy gate outside the prompt, budgets checked before every model call, and a tool registry that generates approval cards. T3 has threads without memory context; Nod has policy without per-run traces. This has both, visible.</p>
+      <p className="mb-5 mt-1 text-sm" style={{ color: "var(--bb-text-2)" }}>The run engine underneath everything: event-sourced traces, a policy gate outside the prompt, budgets checked before every model call, a tool registry that generates approval cards — and now, every agent&apos;s full setup, editable, with proof it took effect in the trace.</p>
+
+      <Meta>Agent inspector — pick an agent, see exactly how it is set up, change anything</Meta>
+      <div className="mb-6 grid grid-cols-1 gap-4 lg:grid-cols-5">
+        <div className={`${card2} lg:col-span-2`}>
+          <Meta>Agents ({agents.length})</Meta>
+          <div className="space-y-2">{agents.map((a) => {
+            const tint = AGENT_TINTS[a.tint || "violet"];
+            const rc = runs.filter((r: any) => r.agentId === a.id).length;
+            return (
+              <button key={a.id} onClick={() => onFocusAgent?.(a.id)} className={`sq-md flex w-full items-center gap-3 px-3.5 py-3 text-left ${agent?.id === a.id ? "surface-4" : "surface-3"}`}>
+                <span className="sq-sm flex h-9 w-9 shrink-0 items-center justify-center text-base" style={{ background: tint.bg, color: tint.fg }}>{a.emoji}</span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold">{a.name}{a.custom ? " · yours" : ""}</span><span className="block truncate text-[11px]" style={{ color: "var(--bb-text-3)" }}>{a.role}</span></span>
+                <span className="text-[11px] tabular-nums" style={{ color: "var(--bb-text-3)" }}>{rc} runs</span>
+              </button>
+            );
+          })}</div>
+          {agent && <button onClick={() => goThread?.(agent)} className="surface-3 sq-md mt-3 w-full py-2.5 text-xs font-bold">Run {agent.name} — open a brief</button>}
+        </div>
+        <div className={`${card2} lg:col-span-3`}>
+          {agent ? <>
+            <AgentEditor agent={agent} state={state} onPatch={(fn) => patchAgent(agent.id, fn)} onDelete={agents.length > 1 ? () => { setState((s: any) => ({ ...s, agents: s.agents.filter((a: AgentProfile) => a.id !== agent.id) })); onFocusAgent?.(null); showToast?.(`Deleted agent ${agent.name}`); } : undefined} />
+            <div className="mt-5 grid grid-cols-3 gap-2 text-center">
+              <div className="surface-3 sq-md px-2 py-3"><div className="text-lg font-bold tabular-nums">{agentRuns.length}</div><div className="text-[11px]" style={{ color: "var(--bb-text-3)" }}>Runs by this agent</div></div>
+              <div className="surface-3 sq-md px-2 py-3"><div className="text-lg font-bold tabular-nums">{agentTokens}</div><div className="text-[11px]" style={{ color: "var(--bb-text-3)" }}>Tokens (est.) across its runs</div></div>
+              <div className="surface-3 sq-md px-2 py-3"><div className="truncate text-sm font-bold">{agentRuns[0] ? fmtDate(agentRuns[0].createdAt) : "—"}</div><div className="text-[11px]" style={{ color: "var(--bb-text-3)" }}>Latest run</div></div>
+            </div>
+            {agentPreview && <div className="mt-4">
+              <FieldLabel>Context preview — what {agent.name}&apos;s next run sends</FieldLabel>
+              <pre className="surface-1 sq-sm max-h-52 overflow-y-auto whitespace-pre-wrap p-3 text-[11px] leading-relaxed" style={{ color: "var(--bb-text-2)" }}>{agentPreview.text}</pre>
+              <div className="mt-1 text-[11px] tabular-nums" style={{ color: "var(--bb-text-3)" }}>~{agentPreview.totalTokens} tok before your message · memories {agentPreview.memories.length} (agent memory access: {agent.memoryAccess === false ? "off" : "on"})</div>
+            </div>}
+            {agentRuns.length > 0 && <div className="mt-4">
+              <FieldLabel>{agent.name}&apos;s runs — select one to read its trace below</FieldLabel>
+              <div className="space-y-1.5">{agentRuns.slice(0, 6).map((r: any) => (
+                <button key={r.id} onClick={() => { setSel(r.id); setAgentFilter("all"); setStatusFilter("all"); }} className="surface-3 sq-md flex w-full items-center gap-2 px-3.5 py-2 text-left text-[12px]"><span className="h-2 w-2 shrink-0 rounded-full" style={{ background: statusColor[r.status] }} /><span className="flex-1 truncate font-medium">{r.prompt.slice(0, 60)}</span><span style={{ color: "var(--bb-text-3)" }}>{fmtTime(r.createdAt)}</span></button>
+              ))}</div>
+            </div>}
+          </> : <div className="text-sm" style={{ color: "var(--bb-text-2)" }}>No agents yet — create one in Agents.</div>}
+        </div>
+      </div>
+
+      <Meta>Run controls</Meta>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className={`${card2} flex items-center gap-3`} style={{ padding: "12px 16px" }}>
           <span className="text-xs font-semibold">Parallel runs</span>
-          <SegPills id="concurrency" options={[1, 2, 3, 4].map((n) => ({ id: String(n), label: String(n) }))} value={String(state.concurrency || 3)} onChange={(v) => setState((s: any) => ({ ...s, concurrency: Number(v) }))} />
+          <select aria-label="Parallel runs (concurrency)" value={String(state.concurrency || 3)} onChange={(e) => setState((s: any) => ({ ...s, concurrency: Number(e.target.value) }))} className={selectCls}>{[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n} at a time</option>)}</select>
         </div>
         <div className={`${card2} flex items-center gap-3`} style={{ padding: "12px 16px" }}>
           <span className="text-xs font-semibold">Token budget / thread</span>
@@ -287,11 +486,16 @@ export function HarnessView({ state, setState, cancelRun, retryRun, replayRun }:
           <input type="number" value={state.budgets?.global || 200000} onChange={(e) => setState((s: any) => ({ ...s, budgets: { ...s.budgets, global: Math.max(1000, Number(e.target.value) || 200000) } }))} className="surface-3 sq-sm w-24 px-2 py-1.5 text-xs" />
         </div>
       </div>
+
+      <Meta>Runs & traces</Meta>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
         <div className={`${card2} lg:col-span-2`}>
-          <Meta>Runs ({runs.length})</Meta>
-          {runs.length === 0 && <div className="text-sm" style={{ color: "var(--bb-text-2)" }}>No runs yet. Send a message, run a schedule, or brief the Orchestrator — every execution lands here with a full trace.</div>}
-          <div className="space-y-2">{runs.slice(0, 30).map((r: any) => (
+          <div className="mb-3 flex flex-wrap gap-2">
+            <select aria-label="Filter runs by status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={selectCls}><option value="all">All statuses</option>{["queued", "running", "waiting-approval", "done", "failed", "cancelled"].map((s) => <option key={s} value={s}>{s}</option>)}</select>
+            <select aria-label="Filter runs by agent" value={agentFilter} onChange={(e) => setAgentFilter(e.target.value)} className={selectCls}><option value="all">All agents</option>{agents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
+          </div>
+          {filteredRuns.length === 0 && <div className="text-sm" style={{ color: "var(--bb-text-2)" }}>No runs match. Send a message, run a schedule, or brief an agent — every execution lands here with a full trace.</div>}
+          <div className="space-y-2">{filteredRuns.slice(0, 30).map((r: any) => (
             <button key={r.id} onClick={() => setSel(r.id)} className={`sq-md w-full px-4 py-3 text-left ${run?.id === r.id ? "surface-4" : "surface-3"}`}>
               <div className="flex items-center gap-2"><span className="h-2 w-2 shrink-0 rounded-full" style={{ background: statusColor[r.status] }} />
                 <span className="flex-1 truncate text-[13px] font-semibold">{r.prompt.slice(0, 52)}</span>

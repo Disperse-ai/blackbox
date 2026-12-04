@@ -72,9 +72,10 @@ export interface ContextPreview {
   system: string; memories: string[]; historyMessages: number; historyTokens: number;
   memoryTokens: number; totalTokens: number; text: string;
 }
-export function buildContext(thread: Thread, memories: MemoryItem[], opts: { includeMemory: boolean; includeHistory: boolean }): ContextPreview {
-  const system = `You are running inside BlackBox, the user's local-first agent control plane. Thread: "${thread.title}". Provider: ${thread.provider}, model: ${thread.model}, permission mode: ${thread.mode}. Policy is enforced outside this prompt by the BlackBox harness; you may propose actions but you cannot execute them yourself.`;
-  const mems = opts.includeMemory ? memories.map((m) => m.text) : [];
+export function buildContext(thread: Thread, memories: MemoryItem[], opts: { includeMemory: boolean; includeHistory: boolean }, agent?: AgentProfile | null): ContextPreview {
+  const agentBlock = agent ? `\n\nAGENT SETUP — you are ${agent.name} (${agent.role}). Your system prompt, set by the user and applied by the harness, is:\n"""${agent.prompt}"""\nEnabled tools for this agent: ${agent.tools.join(", ") || "none"}. Token budget for this agent: ${agent.budget ?? 20000}. Memory access: ${agent.memoryAccess === false ? "OFF — no memories are injected for this agent" : "on"}.` : "";
+  const system = `You are running inside BlackBox, the user's local-first agent control plane. Thread: "${thread.title}". Provider: ${thread.provider}, model: ${thread.model}, permission mode: ${thread.mode}. Policy is enforced outside this prompt by the BlackBox harness; you may propose actions but you cannot execute them yourself.${agentBlock}`;
+  const mems = opts.includeMemory && agent?.memoryAccess !== false ? memories.map((m) => m.text) : [];
   const hist = opts.includeHistory ? thread.messages.filter((m) => m.role !== "system") : [];
   const historyTokens = hist.reduce((a, m) => a + (m.tokens || estimateTokens(m.content)), 0);
   const memoryTokens = mems.reduce((a, t) => a + estimateTokens(t), 0);
@@ -88,16 +89,61 @@ export function buildContext(thread: Thread, memories: MemoryItem[], opts: { inc
   return { system, memories: mems, historyMessages: hist.length, historyTokens, memoryTokens, totalTokens, text };
 }
 
+export type AgentTint = "violet" | "sky" | "rose" | "amber" | "emerald" | "cyan" | "orange" | "pink";
+/** Category tints — tokenised per-agent/per-card colours. Tints are soft
+ *  backgrounds + icon foregrounds ONLY; actions keep the one accent. */
+export const AGENT_TINTS: Record<AgentTint, { bg: string; fg: string; label: string }> = {
+  violet: { bg: "rgba(124,108,240,.16)", fg: "#a79bfa", label: "Violet" },
+  sky: { bg: "rgba(56,189,248,.14)", fg: "#7dd3fc", label: "Sky" },
+  rose: { bg: "rgba(251,113,133,.14)", fg: "#fda4af", label: "Rose" },
+  amber: { bg: "rgba(251,191,36,.14)", fg: "#fcd34d", label: "Amber" },
+  emerald: { bg: "rgba(52,211,153,.14)", fg: "#6ee7b7", label: "Emerald" },
+  cyan: { bg: "rgba(34,211,238,.14)", fg: "#67e8f9", label: "Cyan" },
+  orange: { bg: "rgba(251,146,60,.15)", fg: "#fdba74", label: "Orange" },
+  pink: { bg: "rgba(244,114,182,.14)", fg: "#f9a8d4", label: "Pink" },
+};
+export const AGENT_EMOJIS = ["◎", "⌘", "◐", "✦", "⚡", "🛠", "📚", "🎧", "🔎", "✍️", "🧭", "🛰"];
+
 export interface AgentProfile {
   id: string; name: string; role: string; emoji: string;
   provider: ProviderId; model: string; mode: "plan" | "ask" | "auto";
   tools: string[]; prompt: string;
+  // v4 — super-editable setup (all optional for backward compat with v2/v3 saves)
+  tint?: AgentTint;
+  budget?: number;                 // per-agent token budget (checked by the harness)
+  effort?: "low" | "medium" | "high";
+  temperature?: number;            // 0..1, sent to real providers
+  plugins?: string[];              // enabled plugin ids for this agent
+  memoryAccess?: boolean;          // false = harness injects NO memories for this agent
+  scheduleParticipation?: boolean; // may be assigned scheduled tasks
+  policyOverrides?: Partial<PolicyTable>; // per-action overrides; win over the global table
+  custom?: boolean;                // created by the user (vs bundled default)
+}
+
+/** Fill v4 defaults into any saved agent (v2/v3 saves lack the new fields). */
+export function normalizeAgent(a: AgentProfile): AgentProfile {
+  const merged: AgentProfile = {
+    tint: "violet", budget: 20000, effort: "medium", temperature: 0.7,
+    plugins: [], memoryAccess: true, scheduleParticipation: true, policyOverrides: {},
+    ...a,
+  };
+  merged.policyOverrides = { ...(a.policyOverrides || {}) };
+  merged.tools = a.tools || [];
+  merged.plugins = a.plugins || [];
+  return merged;
+}
+
+/** The policy that actually governs an action for an agent: the agent's own
+ *  override wins, otherwise the global trust table. */
+export function policyForAgent(global: PolicyTable, agent: AgentProfile | null | undefined, action: ActionType): PolicyDecision {
+  const o = agent?.policyOverrides?.[action];
+  return o ?? global[action];
 }
 export const DEFAULT_AGENTS: AgentProfile[] = [
-  { id: "operator", name: "Operator", role: "Always-on chief of staff — briefs, schedules, follow-through", emoji: "◎", provider: "demo", model: "blackbox-demo-1", mode: "ask", tools: ["save-memory", "create-note", "create-schedule"], prompt: "You are Operator, a calm Jarvis-style chief of staff. Be brief, proactive, and concrete. Surface what needs the user, propose actions, never act beyond policy." },
-  { id: "coder", name: "Coder", role: "Software work — plans, code, reviews, debugging", emoji: "⌘", provider: "demo", model: "blackbox-demo-1", mode: "ask", tools: ["create-note", "summarize-save"], prompt: "You are Coder. Think in checkpoints: plan, draft, verify. Show code in fenced blocks and call out risks first." },
-  { id: "researcher", name: "Researcher", role: "Reading, summarizing, comparing, watching", emoji: "◐", provider: "demo", model: "blackbox-demo-1", mode: "ask", tools: ["create-note", "summarize-save", "create-schedule"], prompt: "You are Researcher. Separate what is known from what is guessed, cite sources when given, and save decision-ready summaries." },
-  { id: "creative", name: "Creative", role: "Image, voice and music studios — concepts to blueprints", emoji: "✦", provider: "demo", model: "blackbox-demo-1", mode: "auto", tools: ["create-note", "enable-plugin"], prompt: "You are Creative. Turn loose ideas into production-ready prompts, scripts and blueprints. Be vivid but structured." },
+  { id: "operator", name: "Operator", role: "Always-on chief of staff — briefs, schedules, follow-through", emoji: "◎", provider: "demo", model: "blackbox-demo-1", mode: "ask", tools: ["save-memory", "create-note", "create-schedule"], prompt: "You are Operator, a calm Jarvis-style chief of staff. Be brief, proactive, and concrete. Surface what needs the user, propose actions, never act beyond policy.", tint: "violet", budget: 20000, effort: "medium", temperature: 0.5, plugins: ["prompt-library"], memoryAccess: true, scheduleParticipation: true, policyOverrides: {} },
+  { id: "coder", name: "Coder", role: "Software work — plans, code, reviews, debugging", emoji: "⌘", provider: "demo", model: "blackbox-demo-1", mode: "ask", tools: ["create-note", "summarize-save"], prompt: "You are Coder. Think in checkpoints: plan, draft, verify. Show code in fenced blocks and call out risks first.", tint: "sky", budget: 40000, effort: "high", temperature: 0.3, plugins: ["prompt-library"], memoryAccess: true, scheduleParticipation: false, policyOverrides: {} },
+  { id: "researcher", name: "Researcher", role: "Reading, summarizing, comparing, watching", emoji: "◐", provider: "demo", model: "blackbox-demo-1", mode: "ask", tools: ["create-note", "summarize-save", "create-schedule"], prompt: "You are Researcher. Separate what is known from what is guessed, cite sources when given, and save decision-ready summaries.", tint: "emerald", budget: 30000, effort: "medium", temperature: 0.5, plugins: ["summarizer"], memoryAccess: true, scheduleParticipation: true, policyOverrides: {} },
+  { id: "creative", name: "Creative", role: "Image, voice and music studios — concepts to blueprints", emoji: "✦", provider: "demo", model: "blackbox-demo-1", mode: "auto", tools: ["create-note", "enable-plugin"], prompt: "You are Creative. Turn loose ideas into production-ready prompts, scripts and blueprints. Be vivid but structured.", tint: "rose", budget: 20000, effort: "medium", temperature: 0.9, plugins: ["image-studio", "music-studio", "voice-studio"], memoryAccess: false, scheduleParticipation: false, policyOverrides: {} },
 ];
 
 /** Split an orchestrator goal into assignable subtasks (deterministic, local). */

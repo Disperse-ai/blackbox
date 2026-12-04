@@ -23,7 +23,8 @@ function CaseStudiesSection() {
         </p>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(230px,1fr))", gap: "var(--space-3)", marginTop: "var(--space-5)" }}>
           {facts.map((f) => (
-            <div key={f.label} style={{ background: "var(--color-surface)", borderRadius: "var(--radius-lg)", padding: "var(--space-4)", boxShadow: "var(--shadow-card)" }}>
+            <div key={f.label} className="lift" style={{ background: "var(--color-surface)", borderRadius: "var(--radius-lg)", padding: "var(--space-4)", boxShadow: "var(--shadow-card)" }}>
+              <span style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--color-accent)", background: "rgba(124,108,240,.14)", borderRadius: 999, padding: "3px 9px" }}>Countable in source</span>
               <div className="tnum" style={{ fontSize: 40, fontWeight: 700, color: "var(--color-ink)" }}>{f.n}</div>
               <div style={{ fontSize: 15, fontWeight: 700, color: "var(--color-ink)", marginTop: "var(--space-1)" }}>{f.label}</div>
               <p style={{ fontSize: 13.5, lineHeight: 1.6, color: "var(--color-ink-muted)", margin: "var(--space-1) 0 var(--space-2)" }}>{f.detail}</p>

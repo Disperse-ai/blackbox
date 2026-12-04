@@ -31,11 +31,16 @@ numeric cells and counters.
 
 1. **The Collapse** (`--motion-signature-name: collapse`, stage
    `--motion-signature-stage: 220vh`) — the marketing page's scroll-scrubbed
-   convergence: eight per-model tool cards scattered at angles collapse, as
-   you scroll, into one Command Center panel. Scroll-scrubbed, so its
-   duration is the stage length; its feel is the token easing family via
-   framer-motion `useScroll`/`useTransform`. End state (collapsed, panel at
-   full opacity, cards as a faint orderly ring) is intentional and constant.
+   convergence, v4: eight DISTINCT real-looking artefacts (chat thread, image
+   tile, voice waveform, music track, calendar block, approval card,
+   terminal, usage chart — each with its own category tint) physically
+   travel to the centre as you scroll, shrink, and are absorbed by the
+   Command Center panel, which pops up (scale overshoot) with an intake
+   glow and lights one integrated row per absorbed tech. Scroll-scrubbed,
+   so its duration is the stage length; its feel is the token easing family
+   via framer-motion `useScroll`/`useTransform`. End state (panel alone,
+   alive, all eight rows lit) is intentional and constant; reduced-motion
+   renders that end state directly.
 2. **The Pulse** (`--motion-signature-pulse: 2400ms`) — the voice orb breathe,
    its fast ring (÷2.5), its slow spin (×6), the streaming/status pulse
    (Tailwind `animate-pulse` is bound to this token). Loops are allowed only
@@ -143,3 +148,30 @@ outline — PASS. A11 computed-style audit on /, /pricing, /download, /docs,
 M1 5-second test: needs 5 humans — NOT RUN, protocol ready. M2–M7: run via
 the tb screenshot protocol (see blackbox-screenshots/v3/); M3 blur test
 passes (headline + primary dominate); M6 end states verified in stills.
+
+## v4 additions (2026-12-03)
+
+- **Category tints (card system v2).** Friendly colour lives in exactly one
+  place: tonal category tints. `AGENT_TINTS` in `lib/blackbox/harness.ts`
+  (violet, sky, rose, amber, emerald, cyan, orange, pink) — ~15% tonal
+  background + readable foreground, used on icon tiles, avatars and
+  absorbed-tech rows. The single accent remains the only full-saturation
+  colour, and only on primary fills. Card anatomy is fixed: tinted icon
+  tile → title → one-line promise → verb-led action. Hover lift is the
+  `.lift` utility (translateY(-3px) + the shared brand-tinted lift shadow,
+  standard motion token). Full principles + grading: `GRADES.md`.
+- **Dropdowns over pill rows.** Where v3 crowded options into pills or long
+  lists, v4 uses real selects/menus styled to tokens: grouped provider/model
+  picker with provider headers + status dots, per-thread agent selector,
+  Radix thread-actions menu, Harness run filters (status, agent) and
+  concurrency select, and the agent editor's provider/model/effort/tint
+  selects. All keyboard-reachable with the shipped focus ring.
+- **Acceptance (v4 spot re-run):** A1 on changed views — Agents: 1 primary
+  (Run the team; agent creation is a tonal full-width action inside its own
+  card, not a second primary), Automations: 1 (Create schedule), Harness: 0
+  filled primaries (inspector/run actions are tonal by design — it is a
+  control surface), Threads: 1 (Send). A2 verb-first on all new labels —
+  PASS. A11 motion on changed views: card lift + dropdown transitions use
+  the standard token/easing; the only exception remains the Collapse
+  signature — PASS. A7: Collapse reduced-motion end state by construction —
+  PASS with the same note as v3.

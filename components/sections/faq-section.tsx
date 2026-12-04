@@ -20,12 +20,15 @@ function FAQSection() {
         <h2 style={{ fontSize: "clamp(28px,4vw,40px)", fontWeight: 300, letterSpacing: "-0.02em", color: "var(--color-ink)", margin: 0, textAlign: "center" }}>Questions, answered straight.</h2>
         <Accordion type="single" collapsible style={{ marginTop: "var(--space-5)" }}>
           {FAQS.map((f, i) => (
-            <AccordionItem key={f.q} value={`faq-${i}`}>
+            <AccordionItem key={f.q} value={`faq-${i}`} style={{ background: "var(--color-surface)", borderRadius: "var(--radius-lg)", padding: "0 var(--space-4)", marginBottom: "var(--space-2)", boxShadow: "var(--shadow-card)", border: "none" }}>
               <AccordionTrigger style={{ fontSize: 16, color: "var(--color-ink)", textAlign: "left" }}>{f.q}</AccordionTrigger>
               <AccordionContent style={{ fontSize: 14.5, lineHeight: 1.7, color: "var(--color-ink-muted)" }}>{f.a}</AccordionContent>
             </AccordionItem>
           ))}
         </Accordion>
+        <p style={{ textAlign: "center", marginTop: "var(--space-4)", fontSize: 15, color: "var(--color-ink-muted)" }}>
+          Still curious? <a href="/app" className="btn btn-tertiary" style={{ padding: 0, height: "auto" }}>Launch BlackBox for free</a> and poke at the real thing.
+        </p>
       </div>
     </section>
   );

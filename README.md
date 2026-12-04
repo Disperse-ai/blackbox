@@ -1,5 +1,7 @@
 # BlackBox
 
+> **v4 (2026-12-03):** Agents are real now. Create your own agents (Agents → Create an agent), inspect and customise every agent's full setup on the Harness page (prompt, provider/model, budget, temperature, tools, plugins, policy overrides) — and every field actually governs that agent's runs, with the applied config written into each run's trace. The homepage Collapse was rebuilt: eight distinct artefacts (chat, image, voice, music, calendar, approvals, terminal, usage) physically merge into the Command Center on scroll. Friendlier card system v2 (tokenised category tints, one accent), real dropdowns where pill rows crowded, and every section graded against the UI guide in [GRADES.md](GRADES.md). Deploy-ready for Cloudflare Pages (below).
+
 > **v3 (2026-12-03):** The site and app now follow the adopted UI/UX guide end to end — token-driven button ladder (one primary per view), a command headline ("Run every model locally."), a live working demo in the hero instead of a mockup, the scroll-driven Collapse signature animation, and honest proof only: the fabricated stats and testimonials inherited from the original scaffold are gone, replaced by live on-device counters and facts you can count in the source. See DESIGN.md.
 
 **All your AI models. One powerful interface.**
@@ -210,3 +212,30 @@ prev/next pagination pick it up automatically.
 ## License
 
 Not yet specified — all rights reserved by the project owner for now.
+
+## Deploy to Cloudflare Pages (v4)
+
+BlackBox is a fully static export — the deploy artefact is the `out/`
+directory produced by `npm run build`. `wrangler.toml` in the repo root
+already points Pages at it (`pages_build_output_dir = "out"`). The export
+uses flat `.html` files, which Pages serves at clean URLs natively
+(`/pricing` → `pricing.html`), so no redirects file or trailing-slash
+config is needed; `public/_headers` adds immutable caching for hashed
+assets plus basic security headers.
+
+One-time project creation, then deploy:
+
+```bash
+npx wrangler@latest pages project create blackbox --production-branch main   # once only
+npm run build
+npx wrangler@latest pages deploy out --project-name blackbox --branch main
+```
+
+Credentials (never commit these): either `npx wrangler login` (OAuth), or
+in CI/automation both of:
+
+- `CLOUDFLARE_API_TOKEN` — a custom API token with the single permission
+  **Account → Cloudflare Pages → Edit**, scoped to the account.
+- `CLOUDFLARE_ACCOUNT_ID` — the account ID (dashboard URL / Workers & Pages
+  overview). Required with token auth: wrangler cannot reliably infer the
+  account from a scoped token in non-interactive runs.

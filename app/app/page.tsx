@@ -9,10 +9,11 @@ import {
 } from "lucide-react";
 import Markdown from "@/components/app/markdown";
 import { motion, AnimatePresence } from "framer-motion";
-import { LogOut, LayoutDashboard, Bot, Inbox, Gauge, KeyRound, Monitor, Users } from "lucide-react";
+import { LogOut, LayoutDashboard, Bot, Inbox, Gauge, KeyRound, Monitor, Users, MoreHorizontal } from "lucide-react";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { AuthScreen, SegPills, Orb, CommandCenter, NudgesPanel, AgentsView, ApprovalsView, HarnessView, VaultView, InsightsView, PolicyEditor, ContextPanel, HudOverlay, SPRING } from "@/components/app/v2";
 import { loadSession, saveSession, initials, type Session } from "@/lib/blackbox/auth";
-import { DEFAULT_POLICY, DEFAULT_AGENTS, TOOLS, actionForProposal, buildContext, effectiveDecision, splitGoal, traceEvent, type RunRecord, type PolicyTable, type AgentProfile } from "@/lib/blackbox/harness";
+import { DEFAULT_POLICY, DEFAULT_AGENTS, TOOLS, actionForProposal, buildContext, effectiveDecision, normalizeAgent, policyForAgent, splitGoal, traceEvent, type RunRecord, type PolicyTable, type AgentProfile } from "@/lib/blackbox/harness";
 import {
  ActionProposal, ActivityEvent, ChangeEntry, ChatMessage, MemoryItem, ModeId, NoteItem,
  PLUGINS, PROMPT_LIBRARY, PermissionMode, ProviderId, ScheduledTask, Thread,
@@ -70,6 +71,7 @@ export default function BlackBoxApp() {
  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
  const [hudOpen, setHudOpen] = useState(false);
  const [settingsTab, setSettingsTab] = useState("providers");
+ const [harnessAgentId, setHarnessAgentId] = useState<string | null>(null);
  const [contextOpen, setContextOpen] = useState(false);
  const [listening, setListening] = useState(false);
  const [speakReplies, setSpeakReplies] = useState(false);
@@ -82,7 +84,7 @@ export default function BlackBoxApp() {
 
  // ---------- persistence ----------
  useEffect(() => {
- try { const raw = localStorage.getItem(LS_KEY); if (raw) { const parsed = JSON.parse(raw); setState({ ...EMPTY, ...parsed, settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) }, policy: { ...DEFAULT_POLICY, ...(parsed.policy || {}) }, budgets: { ...EMPTY.budgets, ...(parsed.budgets || {}) }, agents: parsed.agents?.length ? parsed.agents : DEFAULT_AGENTS, appearance: { ...EMPTY.appearance, ...(parsed.appearance || {}) }, contextOpts: { ...EMPTY.contextOpts, ...(parsed.contextOpts || {}) } }); } } catch { /* fresh start */ }
+ try { const raw = localStorage.getItem(LS_KEY); if (raw) { const parsed = JSON.parse(raw); setState({ ...EMPTY, ...parsed, settings: { ...DEFAULT_SETTINGS, ...(parsed.settings || {}) }, policy: { ...DEFAULT_POLICY, ...(parsed.policy || {}) }, budgets: { ...EMPTY.budgets, ...(parsed.budgets || {}) }, agents: parsed.agents?.length ? parsed.agents.map(normalizeAgent) : DEFAULT_AGENTS, appearance: { ...EMPTY.appearance, ...(parsed.appearance || {}) }, contextOpts: { ...EMPTY.contextOpts, ...(parsed.contextOpts || {}) } }); } } catch { /* fresh start */ }
  setSession(loadSession());
  setLoaded(true);
  }, []);
@@ -127,8 +129,8 @@ export default function BlackBoxApp() {
  // ---------- threads ----------
  const newThread = useCallback((preset?: Partial<Thread>): string => {
  const t: Thread = {
- id: uid(), title: preset?.title || "New thread", provider: preset?.provider || "demo",
- model: preset?.model || "blackbox-demo-1", mode: preset?.mode || "ask", effort: "medium",
+ id: uid(), agentId: preset?.agentId, title: preset?.title || "New thread", provider: preset?.provider || "demo",
+ model: preset?.model || "blackbox-demo-1", mode: preset?.mode || "ask", effort: preset?.effort || "medium",
  appMode: preset?.appMode || "chat", status: "waiting-input", messages: [], proposals: [],
  createdAt: Date.now(), updatedAt: Date.now(),
  };
@@ -147,7 +149,7 @@ export default function BlackBoxApp() {
  };
 
  // ---------- provider streaming ----------
- const streamInto = useCallback(async (threadId: string, assistantId: string, fullPromptThread: Thread, userText: string) => {
+ const streamInto = useCallback(async (threadId: string, assistantId: string, fullPromptThread: Thread, userText: string, systemText?: string, temperature?: number) => {
  const s = stateRef.current;
  const provider = fullPromptThread.provider;
  const append = (delta: string) => patchThread(threadId, (t) => ({ ...t, messages: t.messages.map((m) => m.id === assistantId ? { ...m, content: m.content + delta } : m) }));
@@ -166,7 +168,7 @@ export default function BlackBoxApp() {
  const res = await fetch(`${s.settings.ollamaUrl.replace(/\/$/, "")}/api/chat`, {
  method: "POST", signal: controller.signal,
  headers: { "Content-Type": "application/json" },
- body: JSON.stringify({ model: fullPromptThread.model, stream: true, messages: fullPromptThread.messages.filter((m) => m.role !== "system").map((m) => ({ role: m.role, content: m.content })).concat([{ role: "user", content: userText }]) }),
+ body: JSON.stringify({ model: fullPromptThread.model, stream: true, ...(typeof temperature === "number" ? { options: { temperature } } : {}), messages: [...(systemText ? [{ role: "system", content: systemText }] : []), ...fullPromptThread.messages.filter((m) => m.role !== "system").map((m) => ({ role: m.role, content: m.content }))].concat([{ role: "user", content: userText }]) }),
  });
  if (!res.ok || !res.body) throw new Error(`Ollama returned ${res.status}`);
  const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = "";
@@ -177,7 +179,7 @@ export default function BlackBoxApp() {
  const res = await fetch(`${s.settings.openaiUrl.replace(/\/$/, "")}/chat/completions`, {
  method: "POST", signal: controller.signal,
  headers: { "Content-Type": "application/json", ...(s.settings.openaiKey ? { Authorization: `Bearer ${s.settings.openaiKey}` } : {}) },
- body: JSON.stringify({ model: fullPromptThread.model, stream: true, messages: fullPromptThread.messages.filter((m) => m.role !== "system").map((m) => ({ role: m.role, content: m.content })).concat([{ role: "user", content: userText }]) }),
+ body: JSON.stringify({ model: fullPromptThread.model, stream: true, ...(typeof temperature === "number" ? { temperature } : {}), messages: [...(systemText ? [{ role: "system", content: systemText }] : []), ...fullPromptThread.messages.filter((m) => m.role !== "system").map((m) => ({ role: m.role, content: m.content }))].concat([{ role: "user", content: userText }]) }),
  });
  if (!res.ok || !res.body) throw new Error(`Endpoint returned ${res.status}`);
  const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = "";
@@ -240,11 +242,13 @@ export default function BlackBoxApp() {
  if (!thread) { const id = newThread(); thread = { ...(stateRef.current.threads.find((t) => t.id === id) as Thread) }; }
  if (!thread) return;
  const tid = thread.id;
+ // ===== Harness: resolve the agent (if any) — its setup governs this run =====
+ const agent = thread!.agentId ? (stateRef.current.agents.find((a) => a.id === thread!.agentId) || null) : null;
  // ===== Harness: create (or resume) the run record =====
  const runId = existingRunId || uid();
- const ctxPreview = buildContext(thread, stateRef.current.memories, stateRef.current.contextOpts);
+ const ctxPreview = buildContext(thread, stateRef.current.memories, stateRef.current.contextOpts, agent);
  if (!existingRunId) {
- const run: RunRecord = { id: runId, threadId: tid, threadTitle: thread.title, prompt: text, provider: thread.provider, model: thread.model, status: "queued", createdAt: Date.now(), tokensEst: ctxPreview.totalTokens + estimateTokens(text), trace: [traceEvent("queued", "Run queued", `${thread.provider}/${thread.model}`), traceEvent("context", "Context assembled", `${ctxPreview.memories.length} memories · ${ctxPreview.historyMessages} history msgs · ~${ctxPreview.totalTokens} tok`)] };
+ const run: RunRecord = { id: runId, threadId: tid, threadTitle: thread.title, prompt: text, provider: thread.provider, model: thread.model, agentId: agent?.id, status: "queued", createdAt: Date.now(), tokensEst: ctxPreview.totalTokens + estimateTokens(text), trace: [traceEvent("queued", "Run queued", `${thread.provider}/${thread.model}`), traceEvent("context", "Context assembled", `${ctxPreview.memories.length} memories · ${ctxPreview.historyMessages} history msgs · ~${ctxPreview.totalTokens} tok`), ...(agent ? [traceEvent("system", `Agent config applied: ${agent.name}`, `prompt "${agent.prompt.slice(0, 90)}${agent.prompt.length > 90 ? "…" : ""}" · tools [${agent.tools.join(", ") || "none"}] · plugins [${(agent.plugins || []).join(", ") || "none"}] · budget ${agent.budget ?? 20000} tok · effort ${agent.effort || "medium"} · temp ${agent.temperature ?? 0.7} · memory ${agent.memoryAccess === false ? "off" : "on"}`)] : [])] };
  setState((s) => ({ ...s, runs: [run, ...s.runs].slice(0, 120) }));
  }
  const runningCount = stateRef.current.runs.filter((r) => r.status === "running" && r.id !== runId).length;
@@ -257,17 +261,18 @@ export default function BlackBoxApp() {
  // ===== Harness: budget gate (checked + traced BEFORE any model call) =====
  const threadTokens = thread.messages.reduce((a, m) => a + (m.tokens || estimateTokens(m.content)), 0);
  const globalTokens = stateRef.current.threads.reduce((a, t) => a + t.messages.reduce((x, m) => x + (m.tokens || estimateTokens(m.content)), 0), 0);
- const overThread = threadTokens + ctxPreview.totalTokens > (stateRef.current.budgets?.perThread || 20000);
+ const perThreadLimit = agent?.budget ? Math.min(stateRef.current.budgets?.perThread || 20000, agent.budget) : (stateRef.current.budgets?.perThread || 20000);
+ const overThread = threadTokens + ctxPreview.totalTokens > perThreadLimit;
  const overGlobal = globalTokens + ctxPreview.totalTokens > (stateRef.current.budgets?.global || 200000);
- addTrace(runId, "budget", "Budget check", `thread ~${threadTokens}/${stateRef.current.budgets?.perThread} tok · global ~${globalTokens}/${stateRef.current.budgets?.global} tok`);
+ addTrace(runId, "budget", "Budget check", `thread ~${threadTokens}/${perThreadLimit} tok${agent?.budget ? ` (agent ${agent.name} budget ${agent.budget})` : ""} · global ~${globalTokens}/${stateRef.current.budgets?.global} tok`);
  if (overThread || overGlobal) {
  addTrace(runId, "error", "Run BLOCKED by budget", overThread ? "Per-thread budget exceeded" : "Global budget exceeded");
  patchRun(runId, (r) => ({ ...r, status: "failed", endedAt: Date.now() }));
- patchThread(tid, (t) => ({ ...t, status: "error", messages: [...t.messages, { id: uid(), role: "assistant", content: `> **Blocked by the harness budget gate.** This thread is at ~${threadTokens} tokens (limit ${stateRef.current.budgets?.perThread})${overGlobal ? ` and the global budget (${stateRef.current.budgets?.global}) is also exhausted` : ""}. Raise the limit in Harness or Vault, or start a fresh thread. The block was written into this run's trace — nothing was silently truncated.`, createdAt: Date.now(), kind: "chat" }] }));
+ patchThread(tid, (t) => ({ ...t, status: "error", messages: [...t.messages, { id: uid(), role: "assistant", content: `> **Blocked by the harness budget gate.** This thread is at ~${threadTokens} tokens (limit ${perThreadLimit}${agent?.budget ? ` — set by agent ${agent.name}'s budget` : ""})${overGlobal ? ` and the global budget (${stateRef.current.budgets?.global}) is also exhausted` : ""}. Raise the limit in Harness or Vault, or start a fresh thread. The block was written into this run's trace — nothing was silently truncated.`, createdAt: Date.now(), kind: "chat" }] }));
  if (raw === undefined) setInput("");
  return;
  }
- const memPrefix = stateRef.current.contextOpts.includeMemory && stateRef.current.memories.length ? `[Memories the user approved for context: ${stateRef.current.memories.map((m) => m.text).join(" · ")}]\n\n` : "";
+ const memPrefix = stateRef.current.contextOpts.includeMemory && agent?.memoryAccess !== false && stateRef.current.memories.length ? `[Memories the user approved for context: ${stateRef.current.memories.map((m) => m.text).join(" · ")}]\n\n` : "";
  const contextPrefix = memPrefix + (contextChips.length ? `[Context: ${contextChips.join(" · ")}]\n\n` : "");
  const userMsg: ChatMessage = { id: uid(), role: "user", content: text, tokens: estimateTokens(text), createdAt: Date.now(), kind: "chat" };
  const assistantId = uid();
@@ -278,7 +283,7 @@ export default function BlackBoxApp() {
  log(tid, `Turn started (${PROVIDER_LABEL[thread.provider]} · ${thread.model})`, "turn", text.slice(0, 80));
  const t0 = Date.now();
  addTrace(runId, "model", "Model call started", `${thread.provider}/${thread.model}${stateRef.current.contextOpts.includeMemory ? "" : " · memories excluded by user"}`);
- await streamInto(tid, assistantId, baseThread, contextPrefix + text);
+ await streamInto(tid, assistantId, baseThread, contextPrefix + text, ctxPreview.system, agent?.temperature);
  addTrace(runId, "model", "Model call finished", undefined, Date.now() - t0);
  addTrace(runId, "checkpoint", "Checkpoint written", "Turn + messages checkpointed; see Changes for executed effects");
  if (speakReplies && typeof window !== "undefined" && "speechSynthesis" in window) {
@@ -292,12 +297,21 @@ export default function BlackBoxApp() {
  const fresh = stateRef.current.threads.find((t) => t.id === tid);
  if (fresh) {
  const props = draftProposals(text, fresh);
+ let suppressedTools = 0;
+ const KIND_TO_TOOL: Record<string, string> = { memory: "save-memory", note: "create-note", task: "create-schedule", summary: "summarize-save", plugin: "enable-plugin" };
  for (const p of props) {
  const action = actionForProposal(p);
- const decision = effectiveDecision(thread.mode, stateRef.current.policy[action]);
- addTrace(runId, "tool-proposal", `Tool proposed: ${p.title}`, `${action} · mode=${thread.mode} · policy=${stateRef.current.policy[action]} → ${decision}`);
+ if (agent && !agent.tools.includes(KIND_TO_TOOL[p.kind])) {
+ suppressedTools++;
+ addTrace(runId, "policy", `Tool NOT enabled for ${agent.name}: ${p.title}`, `${KIND_TO_TOOL[p.kind]} is off in this agent's setup (Harness → Agent inspector) — proposal suppressed`);
+ log(tid, `Agent tool gate suppressed: ${p.title}`, "action");
+ continue;
+ }
+ const pol = policyForAgent(stateRef.current.policy, agent, action);
+ const decision = effectiveDecision(thread.mode, pol);
+ addTrace(runId, "tool-proposal", `Tool proposed: ${p.title}`, `${action} · mode=${thread.mode} · policy=${pol}${agent?.policyOverrides?.[action] ? " (agent override)" : ""} → ${decision}`);
  if (decision === "blocked") {
- addTrace(runId, "policy", `Policy BLOCKED: ${p.title}`, `${action} is set to Block in the trust table`);
+ addTrace(runId, "policy", `Policy BLOCKED: ${p.title}`, `${action} is set to Block in the ${agent?.policyOverrides?.[action] ? "agent's policy overrides" : "trust table"}`);
  patchThread(tid, (t) => ({ ...t, proposals: [...t.proposals, { ...p, status: "denied" as const }] }));
  log(tid, `Policy blocked action: ${p.title}`, "action");
  } else if (decision === "execute") {
@@ -308,6 +322,9 @@ export default function BlackBoxApp() {
  }
  }
  if (anyPending) log(tid, `${props.length} action(s) waiting approval`, "action");
+ if (suppressedTools > 0 && !anyPending && agent) {
+ patchThread(tid, (t) => ({ ...t, messages: [...t.messages, { id: uid(), role: "assistant", content: `> **Harness note:** the reply above mentions a proposed action, but it was **not** created — the tool behind it is disabled in **${agent.name}'s** setup (Harness → Agent inspector → Tools). Nothing is waiting for approval. Enable the tool there and ask again if you want it.`, createdAt: Date.now(), kind: "chat" }] }));
+ }
  }
  }
  patchRun(runId, (r) => ({ ...r, status: anyPending ? "waiting-approval" : "done", endedAt: Date.now() }));
@@ -344,7 +361,7 @@ export default function BlackBoxApp() {
  const parts = splitGoal(goal);
  parts.forEach((part, i) => {
  const agent = stateRef.current.agents.find((a) => a.id === part.agentId) || stateRef.current.agents[0];
- const id = newThread({ title: part.title, provider: agent?.provider || "demo", model: agent?.model || "blackbox-demo-1", mode: agent?.mode || "ask" });
+ const id = newThread({ title: part.title, agentId: agent?.id, provider: agent?.provider || "demo", model: agent?.model || "blackbox-demo-1", mode: agent?.mode || "ask", effort: agent?.effort || "medium" });
  setTimeout(() => {
  const t = stateRef.current.threads.find((x) => x.id === id);
  if (t) send(part.prompt, t);
@@ -354,7 +371,7 @@ export default function BlackBoxApp() {
  setView("harness");
  };
  const briefAgent = (agent: AgentProfile) => {
- const id = newThread({ title: `${agent.name} — new brief`, provider: agent.provider, model: agent.model, mode: agent.mode });
+ const id = newThread({ title: `${agent.name} — new brief`, agentId: agent.id, provider: agent.provider, model: agent.model, mode: agent.mode, effort: agent.effort || "medium" });
  showToast(`${agent.name} is ready — type your brief`);
  return id;
  };
@@ -516,7 +533,7 @@ export default function BlackBoxApp() {
  <div className="flex items-center gap-2.5">
  <div className="bb-accent-bg sq-sm flex h-8 w-8 items-center justify-center text-sm font-black">B</div>
  <span className="text-[15px] font-bold">BlackBox</span>
- <span className="surface-3 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider" style={{ color: "var(--bb-accent)" }}>v2</span>
+ <span className="surface-3 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider" style={{ color: "var(--bb-accent)" }}>v4</span>
  </div>
  <span className="surface-2 ml-2 hidden items-center gap-2 rounded-full py-1.5 pl-3 pr-3.5 text-xs font-semibold md:flex">
  <span className="h-2 w-2 rounded-full" style={{ background: presence.dot }} />{presence.label}
@@ -598,7 +615,19 @@ export default function BlackBoxApp() {
  <div className="flex items-center gap-2">
  <span className={`h-2 w-2 shrink-0 rounded-full ${STATUS_META[t.status].cls}`} />
  <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{t.title}</span>
- <button onClick={(e) => { e.stopPropagation(); deleteThread(t.id); }} className="hidden text-[var(--bb-text-3)] hover:text-red-400 group-hover:block" title="Delete thread"><Trash2 size={13} /></button>
+ <DropdownMenu>
+ <DropdownMenuTrigger asChild>
+ <button onClick={(e) => e.stopPropagation()} className="surface-3 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[var(--bb-text-2)]" title="Thread actions" aria-label={`Actions for thread ${t.title}`}><MoreHorizontal size={13} /></button>
+ </DropdownMenuTrigger>
+ <DropdownMenuContent align="end" className="sq-md surface-3 w-48 p-1.5 shadow-[var(--shadow-lift)]" onClick={(e) => e.stopPropagation()}>
+ <DropdownMenuLabel className="px-2 py-1 text-[11px] uppercase tracking-wider text-[var(--bb-text-3)]">Thread actions</DropdownMenuLabel>
+ <DropdownMenuItem className="sq-sm cursor-pointer px-2 py-1.5 text-[13px]" onSelect={() => { setState((s) => ({ ...s, activeId: t.id })); setView("chat"); }}>Open thread</DropdownMenuItem>
+ <DropdownMenuItem className="sq-sm cursor-pointer px-2 py-1.5 text-[13px]" onSelect={() => { const id = newThread({ title: `${t.title} (copy)`, agentId: t.agentId, provider: t.provider, model: t.model, mode: t.mode }); patchThread(id, (x) => ({ ...x, messages: t.messages })); showToast("Thread duplicated"); }}>Duplicate thread</DropdownMenuItem>
+ <DropdownMenuItem className="sq-sm cursor-pointer px-2 py-1.5 text-[13px]" onSelect={() => { patchThread(t.id, (x) => ({ ...x, proposals: [] })); showToast("Proposals cleared"); }}>Clear proposals</DropdownMenuItem>
+ <DropdownMenuSeparator />
+ <DropdownMenuItem className="sq-sm cursor-pointer px-2 py-1.5 text-[13px] text-red-300" onSelect={() => deleteThread(t.id)}>Delete thread</DropdownMenuItem>
+ </DropdownMenuContent>
+ </DropdownMenu>
  </div>
  <div className="mt-1 flex flex-wrap items-center gap-x-1.5 pl-4 text-[11px] text-[var(--bb-text-3)]">
  <span>{t.model}</span><span className="capitalize">· {t.mode}</span><span>· {STATUS_META[t.status].label}</span>
@@ -657,11 +686,19 @@ export default function BlackBoxApp() {
  <div className="flex shrink-0 flex-wrap items-center gap-2 px-4 py-2">
  <input value={active.title} onChange={(e) => patchThread(active.id, (t) => ({ ...t, title: e.target.value }))} className="min-w-[140px] flex-1 bg-transparent text-sm font-semibold text-slate-100 outline-none" />
  <span className={`flex items-center gap-1.5 rounded-full px-2 py-1 text-[11px] text-slate-400`}><span className={`h-1.5 w-1.5 rounded-full ${STATUS_META[active.status].cls}`} />{STATUS_META[active.status].label}</span>
- <select value={active.provider} onChange={(e) => { const p = e.target.value as ProviderId; patchThread(active.id, (t) => ({ ...t, provider: p, model: modelsFor(state, p)[0] })); }} className="rounded-lg bg-slate-900 px-2 py-1.5 text-xs outline-none">
- {(Object.keys(PROVIDER_LABEL) as ProviderId[]).map((p) => <option key={p} value={p}>{PROVIDER_LABEL[p]}</option>)}
+ <span className="flex items-center gap-1.5" title="Provider status">
+ <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: active.provider === "demo" ? "#a79bfa" : (active.provider === "ollama" ? (state.settings.ollamaStatus.startsWith("Connected") ? "#34d399" : "#6d7280") : (state.settings.openaiStatus.startsWith("Connected") ? "#34d399" : "#6d7280")) }} />
+ <select aria-label="Provider and model" value={`${active.provider}::${active.model}`} onChange={(e) => { const [p, m] = e.target.value.split("::") as [ProviderId, string]; patchThread(active.id, (t) => ({ ...t, provider: p, model: m })); }} className="surface-3 sq-sm max-w-[240px] px-2.5 py-1.5 text-xs font-medium outline-none">
+ {(Object.keys(PROVIDER_LABEL) as ProviderId[]).map((p) => (
+ <optgroup key={p} label={`${PROVIDER_LABEL[p]}${p === "ollama" ? ` — ${state.settings.ollamaStatus}` : p === "openai" ? ` — ${state.settings.openaiStatus}` : " — always available"}`}>
+ {modelsFor(state, p).map((m) => <option key={`${p}::${m}`} value={`${p}::${m}`}>{m}</option>)}
+ </optgroup>
+ ))}
  </select>
- <select value={active.model} onChange={(e) => patchThread(active.id, (t) => ({ ...t, model: e.target.value }))} className="max-w-[190px] rounded-lg bg-slate-900 px-2 py-1.5 text-xs outline-none">
- {modelsFor(state, active.provider).map((m) => <option key={m} value={m}>{m}</option>)}
+ </span>
+ <select aria-label="Agent for this thread" value={active.agentId || ""} onChange={(e) => { const a = state.agents.find((x) => x.id === e.target.value); if (a) patchThread(active.id, (t) => ({ ...t, agentId: a.id, provider: a.provider, model: a.model, mode: a.mode, effort: a.effort || t.effort })); else patchThread(active.id, (t) => ({ ...t, agentId: undefined })); }} className="surface-3 sq-sm max-w-[180px] px-2.5 py-1.5 text-xs font-medium outline-none" title="Run this thread as an agent — its prompt, budget, policy and tools apply">
+ <option value="">Agent: none</option>
+ {state.agents.map((a) => <option key={a.id} value={a.id}>{a.emoji} {a.name}</option>)}
  </select>
  <Btn onClick={() => { if (typeof window !== "undefined" && "speechSynthesis" in window) { const last = [...active.messages].reverse().find((m) => m.role === "assistant" && m.content); if (last) { window.speechSynthesis.cancel(); window.speechSynthesis.speak(new SpeechSynthesisUtterance(last.content.replace(/[#*`>]/g, "").slice(0, 600))); showToast("Reading last reply aloud"); } } }} title="Read last reply aloud (Voice Studio)"><Volume2 size={14} /> Speak</Btn>
  </div>
@@ -696,7 +733,7 @@ export default function BlackBoxApp() {
  <div className="shrink-0 bg-[#0a0d13] px-4 py-3">
  <div className="mx-auto max-w-3xl">
  {contextChips.length > 0 && <div className="mb-2 flex flex-wrap gap-1.5">{contextChips.map((c) => <span key={c} className="flex items-center gap-1 rounded-full bg-cyan-500/10 px-2 py-0.5 text-[11px] text-cyan-200">{c}<button onClick={() => setContextChips(contextChips.filter((x) => x !== c))}><X size={11} /></button></span>)}</div>}
- {contextOpen && <ContextPanel preview={buildContext(active, state.memories, state.contextOpts)} opts={state.contextOpts} setOpts={(o: any) => setState((st) => ({ ...st, contextOpts: o }))} />}
+ {contextOpen && <ContextPanel preview={buildContext(active, state.memories, state.contextOpts, state.agents.find((a) => a.id === active.agentId) || null)} opts={state.contextOpts} setOpts={(o: any) => setState((st) => ({ ...st, contextOpts: o }))} />}
  <div className="rounded-2xl bg-slate-900/60">
  <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={3}
  onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
@@ -744,7 +781,7 @@ export default function BlackBoxApp() {
  act={{ listen: toggleListen, listening, toggleSpeak: () => { setSpeakReplies((v) => !v); showToast(`Spoken replies ${!speakReplies ? "on" : "off"}`); }, speak: speakReplies }} />
  </div>
  )}
- {view === "agents" && <div className="min-h-0 flex-1 overflow-y-auto"><AgentsView state={state} setState={setState} orchestrate={orchestrate} goThread={briefAgent} /></div>}
+ {view === "agents" && <div className="min-h-0 flex-1 overflow-y-auto"><AgentsView state={state} setState={setState} orchestrate={orchestrate} goThread={briefAgent} showToast={showToast} onInspect={(a: AgentProfile) => { setHarnessAgentId(a.id); setView("harness"); }} /></div>}
  {view === "approvals" && <div className="min-h-0 flex-1 overflow-y-auto"><ApprovalsView state={state} decide={decideProposal} /></div>}
  {view === "automations" && (
  <div className="flex min-h-0 flex-1 flex-col">
@@ -752,7 +789,7 @@ export default function BlackBoxApp() {
  <SchedulesView state={state} setState={setState} runTask={runTask} newThread={newThread} showToast={showToast} />
  </div>
  )}
- {view === "harness" && <div className="min-h-0 flex-1 overflow-y-auto"><HarnessView state={state} setState={setState} cancelRun={cancelRun} retryRun={retryRun} replayRun={replayRun} /></div>}
+ {view === "harness" && <div className="min-h-0 flex-1 overflow-y-auto"><HarnessView state={state} setState={setState} cancelRun={cancelRun} retryRun={retryRun} replayRun={replayRun} showToast={showToast} focusAgentId={harnessAgentId} onFocusAgent={setHarnessAgentId} goThread={briefAgent} /></div>}
  {view === "vault" && <div className="min-h-0 flex-1 overflow-y-auto"><VaultView state={state} setState={setState} testOllama={testOllama} testOpenAI={testOpenAI} /></div>}
  {view === "insights" && <div className="min-h-0 flex-1 overflow-y-auto"><InsightsView state={state} usage={usage} /></div>}
  {view === "memory" && <ViewShell title="Memory" sub="Everything BlackBox knows about you — visible, editable, deletable. Learned only from your messages and your approvals, never silently from pages."><div className="sq surface-2 p-5"><MemoryTab state={state} setState={setState} showToast={showToast} /></div></ViewShell>}
@@ -982,11 +1019,11 @@ function PluginsView({ state, setState, setView, showToast, log, active }: any) 
  {PLUGINS.map((pl) => {
  const on = state.enabledPlugins.includes(pl.id);
  return (
- <div key={pl.id} className={cardCls}>
- <div className="flex items-start justify-between gap-2"><div className="text-sm font-semibold text-slate-100">{pl.name}</div>
- <button onClick={() => { setState((s: AppState) => ({ ...s, enabledPlugins: on ? s.enabledPlugins.filter((x: string) => x !== pl.id) : [...s.enabledPlugins, pl.id] })); if (active) log(active.id, `Plugin ${on ? "disabled" : "enabled"}: ${pl.name}`, "system"); showToast(`${pl.name} ${on ? "disabled" : "enabled"}`); }} className={`relative h-6 w-11 shrink-0 rounded-full transition ${on ? "bg-purple-600" : "bg-slate-700"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${on ? "left-[22px]" : "left-0.5"}`} /></button></div>
+ <div key={pl.id} className={`${cardCls} lift`}>
+ <div className="flex items-start justify-between gap-2"><div className="flex items-center gap-2.5"><span className="sq-sm flex h-9 w-9 items-center justify-center text-[15px]" style={{ background: ({ summarizer: "rgba(52,211,153,.15)", translator: "rgba(56,189,248,.15)", "image-studio": "rgba(251,113,133,.15)", "voice-studio": "rgba(34,211,238,.15)", "prompt-library": "rgba(251,191,36,.15)", "music-studio": "rgba(244,114,182,.15)" } as Record<string, string>)[pl.id] || "rgba(124,108,240,.16)" }}>{({ summarizer: "📄", translator: "🌐", "image-studio": "🖼", "voice-studio": "🎙", "prompt-library": "📚", "music-studio": "🎵" } as Record<string, string>)[pl.id] || "🧩"}</span><div className="text-sm font-semibold text-slate-100">{pl.name}</div></div>
+ <button onClick={() => { setState((s: AppState) => ({ ...s, enabledPlugins: on ? s.enabledPlugins.filter((x: string) => x !== pl.id) : [...s.enabledPlugins, pl.id] })); if (active) log(active.id, `Plugin ${on ? "disabled" : "enabled"}: ${pl.name}`, "system"); showToast(`${pl.name} ${on ? "disabled" : "enabled"}`); }} className={`relative h-6 w-11 shrink-0 rounded-full transition ${on ? "bb-accent-bg" : "bg-slate-700"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${on ? "left-[22px]" : "left-0.5"}`} /></button></div>
  <p className="mt-1.5 text-xs leading-relaxed text-slate-400">{pl.description}</p>
- <button disabled={!on} onClick={() => setView(viewFor[pl.id] || "chat")} className="mt-3 rounded-lg px-3 py-1.5 text-xs font-medium disabled:opacity-40 hover:bg-slate-800">Open {pl.name}</button>
+ <button disabled={!on} onClick={() => setView(viewFor[pl.id] || "chat")} className="surface-3 sq-sm mt-3 px-3 py-1.5 text-xs font-bold disabled:opacity-40">Open {pl.name}</button>
  </div>
  );
  })}
@@ -1016,7 +1053,7 @@ function SchedulesView({ state, setState, runTask, newThread, showToast }: any) 
  <span>or daily at</span>
  <input type="time" value={dailyTime} onChange={(e) => setDailyTime(e.target.value)} className="rounded bg-slate-900 px-2 py-1" />
  {dailyTime && <span className="text-slate-500">(daily time sets a 24h interval; first run in 24h or use Run now)</span>}
- <button onClick={create} disabled={!prompt.trim()} className="ml-auto rounded-lg bg-gradient-to-r from-blue-600 to-purple-600 px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-40">Create schedule</button>
+ <button onClick={create} disabled={!prompt.trim()} className="bb-accent-bg sq-sm ml-auto px-3.5 py-2 text-xs font-bold disabled:opacity-40">Create schedule</button>
  </div>
  </div>
  </div>

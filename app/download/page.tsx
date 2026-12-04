@@ -26,7 +26,7 @@ export default function DownloadPage() {
             <BBButton level="secondary" size="lg" href="https://github.com/Disperse-ai/blackbox">Follow progress on GitHub</BBButton>
           </div>
           <div style={{ marginTop: "var(--space-3)" }}>
-            <a href="/docs/getting-started" className="btn btn-link">Read the quick start →</a>
+            <a href="/docs/quick-start" className="btn btn-link">Read the quick start →</a>
           </div>
 
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(240px,1fr))", gap: "var(--space-3)", marginTop: "var(--space-7)", textAlign: "left" }}>

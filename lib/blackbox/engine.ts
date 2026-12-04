@@ -46,6 +46,7 @@ export interface ChangeEntry {
 
 export interface Thread {
   id: string;
+  agentId?: string;
   title: string;
   provider: ProviderId;
   model: string;
